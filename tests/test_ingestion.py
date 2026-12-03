@@ -62,3 +62,14 @@ class Ingestion(unittest.TestCase):
                 headers={"X-API-Key":"writer"}).status_code,200)
             self.assertEqual(self.client.get("/analytics/overview",
                 headers={"X-API-Key":"reader"}).status_code,200)
+
+    def test_append_only_review(self):
+        self.post()
+        route = "/transactions/"+self.event["id"]+"/reviews"
+        entry = {"id":self.event["id"],"decision":"investigating","note":"Check source activity"}
+        result = self.client.post(route,json=entry)
+        self.assertEqual(result.status_code,200)
+        self.assertEqual(self.client.post(route,json=entry).json(),result.json())
+        entry["decision"]="dismissed"
+        self.assertEqual(self.client.post(route,json=entry).status_code,409)
+        self.assertEqual(self.client.get(route).json(),[result.json()])

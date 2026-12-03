@@ -27,3 +27,5 @@ CDC recovery fix verified: run 47168092530 passed all jobs including event-ID ma
 Read/write API key authorization is implemented for payment and analytics routes. Nine tests pass locally. The Streamlit dashboard now has six views including account lookup, investigation by UUID and the measured historical model comparison. Visual acceptance remains pending.
 
 The first cross-sink CI run found a temporary view session mismatch. The merge now uses batch.sparkSession, which owns incoming_capture. Removed a connector search-path override after the running worker could not find PostgresConnector. The original discovery configuration had passed the CDC job.
+
+Added append-only payment review history with a foreign key, migration 002, duplicate protection and read/write role checks. Ten local tests pass. The optional ML Compose profile limits the historical run to two CPUs and 2 GiB RAM. The native Python training run was verified.

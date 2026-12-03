@@ -57,6 +57,18 @@ if page == "Engineering health":
 if page == "Investigate payment":
     st.metric("Rule score",rows["assessment"]["score"])
     st.json(rows)
+    with httpx.Client(base_url="http://127.0.0.1:8000", trust_env=False, timeout=5,
+                      headers={"X-API-Key":os.getenv("SENTINEL_READ_KEY","")}) as client:
+        try:
+            reviews = client.get(route+"/reviews")
+            reviews.raise_for_status()
+            st.subheader("Review history")
+            if reviews.json():
+                st.dataframe(reviews.json())
+            else:
+                st.caption("No reviews recorded.")
+        except httpx.HTTPError:
+            st.error("Review history is unavailable.")
     st.stop()
 if page == "Account activity":
     if rows:

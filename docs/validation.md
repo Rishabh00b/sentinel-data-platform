@@ -1,7 +1,7 @@
 # Validation ledger
 | Check | Evidence | Scope |
 |---|---|---|
-| Nine automated local tests | python -m unittest discover -s tests -v | Unit, API, concurrency, abrupt process restart, simulator faults |
+| Ten automated local tests | python -m unittest discover -s tests -v | Unit, API, concurrency, abrupt process restart, simulator faults |
 | PostgreSQL + Kafka CDC | https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47168092530 | Container startup, migration, Debezium registration, submitted ID compared to Kafka envelope |
 | Spark runtime | https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47167140579/job/144470215855 | Kafka source loading, Iceberg table creation, duplicate merge |
 | Historical baseline | reports/history.json | Full ZIP scan and held-out predictions |

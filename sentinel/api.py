@@ -27,10 +27,15 @@ def connect():
         return Connection()
     db = sqlite3.connect(os.getenv("SENTINEL_DB", "sentinel.db"), timeout=10)
     db.row_factory = sqlite3.Row
+    db.execute("PRAGMA foreign_keys=ON")
     db.execute("""CREATE TABLE IF NOT EXISTS transactions
                (id TEXT PRIMARY KEY, account TEXT NOT NULL, payload TEXT NOT NULL,
                 assessment TEXT NOT NULL)""")
     db.execute("CREATE INDEX IF NOT EXISTS by_account ON transactions(account, id)")
+    db.execute("""CREATE TABLE IF NOT EXISTS reviews
+                (id TEXT PRIMARY KEY, transaction_id TEXT NOT NULL REFERENCES transactions(id),
+                 decision TEXT NOT NULL, note TEXT NOT NULL, recorded_at TEXT NOT NULL)""")
+    db.execute("CREATE INDEX IF NOT EXISTS review_timeline ON reviews(transaction_id,recorded_at,id)")
     return db
 
 def assess(event):
@@ -102,3 +107,30 @@ def metrics():
         "# HELP sentinel_stored_payments Number of committed payments.\n"
         "# TYPE sentinel_stored_payments gauge\n"
         f"sentinel_stored_payments {total}\n", media_type="text/plain; version=0.0.4")
+
+class Review(BaseModel, extra="forbid"):
+    id: UUID
+    decision: Literal["investigating","dismissed","confirmed"]
+    note: str = Field(min_length=1, max_length=2000)
+
+@app.post("/transactions/{event_id}/reviews", dependencies=[Depends(authorize)])
+def review(event_id: UUID, entry: Review):
+    with closing(connect()) as db, db:
+        if db.execute("SELECT id FROM transactions WHERE id=?", (str(event_id),)).fetchone() is None:
+            raise HTTPException(404,"Unknown transaction")
+        db.execute("""INSERT INTO reviews (id,transaction_id,decision,note,recorded_at)
+                   VALUES (?,?,?,?,?) ON CONFLICT(id) DO NOTHING""",
+                   (str(entry.id),str(event_id),entry.decision,entry.note,datetime.now(timezone.utc).isoformat()))
+        row = db.execute("SELECT * FROM reviews WHERE id=?", (str(entry.id),)).fetchone()
+        if (row["transaction_id"],row["decision"],row["note"]) != (str(event_id),entry.decision,entry.note):
+            raise HTTPException(409,"Review ID already has a different payload")
+        return dict(row)
+
+@app.get("/transactions/{event_id}/reviews", dependencies=[Depends(authorize)])
+def review_history(event_id: UUID, limit: int = Query(50, ge=1, le=200)):
+    with closing(connect()) as db:
+        if db.execute("SELECT id FROM transactions WHERE id=?", (str(event_id),)).fetchone() is None:
+            raise HTTPException(404,"Unknown transaction")
+        return [dict(row) for row in db.execute(
+            "SELECT * FROM reviews WHERE transaction_id=? ORDER BY recorded_at DESC,id DESC LIMIT ?",
+            (str(event_id),limit))]

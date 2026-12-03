@@ -18,6 +18,8 @@ jobs:
       - run: python -m sentinel.simulate --count 4 --rate 20 --start 2026-01-01T00:00:00+00:00
       - run: curl -fsS http://localhost:8000/analytics/overview | jq -e 'map(.payments) | add == 4'
       - run: docker compose exec -T db psql -U sentinel -Atc 'select count(*) from transactions' | grep -x 4
+      - run: pip install -r requirements-dashboard.txt
+      - run: python tests/dashboard_runtime.py
       - if: always()
         run: docker compose logs && docker compose down -v
   capture:

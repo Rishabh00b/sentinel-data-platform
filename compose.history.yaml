@@ -1,0 +1,15 @@
+services:
+  history:
+    profiles: [ml]
+    build:
+      context: .
+      dockerfile: infra/history.Dockerfile
+    mem_limit: 2g
+    cpus: 2
+    environment:
+      OPENBLAS_NUM_THREADS: 1
+      OMP_NUM_THREADS: 1
+    volumes:
+      - ${SENTINEL_DATASET:?Set SENTINEL_DATASET to the absolute archive.zip path}:/input/archive.zip:ro
+      - ./reports:/app/reports
+    command: ["python","scripts/history.py","/input/archive.zip"]

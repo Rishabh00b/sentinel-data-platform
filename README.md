@@ -47,3 +47,9 @@ Set GRAFANA_PASSWORD, then run docker compose -f compose.yaml -f compose.monitor
 To exercise input faults, set --duplicate-probability, --invalid-probability or --delay-probability between 0 and 1. Invalid synthetic inputs should receive HTTP 422. Use --burst-size 20 to send groups of 20 with pauses determined by the requested average rate. Add --jsonl to emit an unpaced batch on stdout.
 
 For authenticated transaction and analytics routes, configure distinct random SENTINEL_READ_KEY and SENTINEL_WRITE_KEY values before starting the service. Clients send X-API-Key. Readers can query history and overview; writers can submit events. A partial or identical key pair makes the protected routes unavailable. With both keys unset, the loopback development profile accepts local requests. Health and metrics remain available for infrastructure scrapes.
+
+## Review a flagged payment
+Use the interactive API docs to POST a decision and note to /transactions/{event_id}/reviews with a client-generated review UUID. A retry returns the original record. A new decision requires a new UUID. GET on the same route returns the newest entries first. The payment assessment and review history remain separate.
+
+## Optional historical training container
+Set SENTINEL_DATASET to the absolute archive.zip path. Run docker compose -f compose.history.yaml --profile ml run --rm history. It mounts the dataset read-only and writes reports in the repository. Run this profile separately from the streaming services to limit memory contention.
