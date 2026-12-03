@@ -1,0 +1,43 @@
+"""Spark 3.5 CDC consumer. Raw, invalid, and deduplicated records share one Iceberg log."""
+import os
+from pyspark.sql import SparkSession, functions as F
+
+def run():
+    spark = SparkSession.builder.appName("SentinelCapture").getOrCreate()
+    spark.sql("CREATE NAMESPACE IF NOT EXISTS lake.sentinel")
+    spark.sql("""CREATE TABLE IF NOT EXISTS lake.sentinel.capture (
+        topic STRING, partition INT, offset BIGINT, broker_time TIMESTAMP,
+        raw STRING, id STRING, account STRING, method STRING, amount_paise BIGINT,
+        event_time TIMESTAMP, score INT, invalid_reason STRING)
+        USING iceberg PARTITIONED BY (days(broker_time))""")
+    kafka = (spark.readStream.format("kafka")
+             .option("kafka.bootstrap.servers", os.environ["KAFKA_BOOTSTRAP"])
+             .option("subscribe","sentinel.public.transactions")
+             .option("startingOffsets","earliest").option("maxOffsetsPerTrigger",5000).load())
+    envelope = "op STRING, after STRUCT<id:STRING,payload:STRING,assessment:STRING>"
+    schema = "id STRING, account STRING, method STRING, amount_paise BIGINT, occurred_at TIMESTAMP"
+    parsed = (kafka.selectExpr("topic","partition","offset","timestamp AS broker_time","CAST(value AS STRING) AS raw")
+              .withColumn("cdc", F.from_json("raw",envelope))
+              .withColumn("event",F.from_json("cdc.after.payload",schema))
+              .selectExpr("topic","partition","offset","broker_time","raw","cdc.op AS op","cdc.after.id AS row_id",
+                          "event.id","event.account","event.method","event.amount_paise","event.occurred_at AS event_time",
+                          "CAST(get_json_object(cdc.after.assessment,'$.score') AS INT) AS score"))
+    checked = parsed.withColumn("invalid_reason",F.expr("""CASE
+        WHEN op IS NULL OR op NOT IN ('c','r') THEN 'unsupported_envelope'
+        WHEN row_id IS NULL OR id IS NULL OR row_id <> id THEN 'identity_mismatch'
+        WHEN account IS NULL OR method IS NULL OR amount_paise IS NULL OR amount_paise <= 0
+             OR event_time IS NULL OR score IS NULL THEN 'invalid_payment' END""")).drop("row_id","op")
+
+    def persist(batch, batch_id):
+        batch.createOrReplaceTempView("incoming_capture")
+        spark.sql("""MERGE INTO lake.sentinel.capture t USING incoming_capture s
+            ON t.topic=s.topic AND t.partition=s.partition AND t.offset=s.offset
+            WHEN NOT MATCHED THEN INSERT *""")
+
+    query = (checked.writeStream.foreachBatch(persist)
+             .option("checkpointLocation",os.environ["SPARK_CHECKPOINT"])
+             .trigger(processingTime="10 seconds").start())
+    query.awaitTermination()
+
+if __name__ == "__main__":
+    run()

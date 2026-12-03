@@ -8,3 +8,5 @@ Remaining backend work: normalized customer, device and merchant tables, investi
 CDC increment: added a bounded single-broker KRaft Compose overlay and a repeatable Debezium registration command. Requires a live Docker smoke test. Spark and downstream sinks remain pending. Verified the lightweight simulator through a live HTTP server: two identical batches of ten left ten persisted rows. Fixed loopback traffic handling in environments with HTTP proxies.
 
 GitHub Actions run 47166475543 passed the PostgreSQL build, Alembic upgrade, live simulator and persisted row-count check. CDC verification runs as a separate integration job.
+
+Added streaming/process.py and docs/spark.md for a bounded Spark-to-Iceberg capture job. Syntax checked; Spark/Iceberg runtime, canonical Silver deduplication, DLQ publication and ClickHouse serving remain unverified or pending.
