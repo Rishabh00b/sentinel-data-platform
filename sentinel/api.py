@@ -7,8 +7,10 @@ from datetime import timezone, datetime
 from typing import Literal
 from uuid import UUID
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query
 from pydantic import AwareDatetime, BaseModel, Field
+
+from sentinel.access import authorize
 
 app = FastAPI(title="Sentinel", version="0.1.0")
 
@@ -41,7 +43,7 @@ def assess(event):
 def decode(row):
     return dict(transaction=json.loads(row["payload"]), assessment=json.loads(row["assessment"]))
 
-@app.post("/transactions")
+@app.post("/transactions", dependencies=[Depends(authorize)])
 def submit(event: Transaction):
     event.occurred_at = event.occurred_at.astimezone(timezone.utc)
     payload = event.model_dump_json()
@@ -54,7 +56,7 @@ def submit(event: Transaction):
             raise HTTPException(409, "Transaction ID already has a different payload")
         return decode(row)
 
-@app.get("/transactions/{event_id}")
+@app.get("/transactions/{event_id}", dependencies=[Depends(authorize)])
 def get(event_id: UUID):
     with closing(connect()) as db:
         row = db.execute("SELECT * FROM transactions WHERE id=?", (str(event_id),)).fetchone()
@@ -62,7 +64,7 @@ def get(event_id: UUID):
         raise HTTPException(404, "Unknown transaction")
     return decode(row)
 
-@app.get("/transactions")
+@app.get("/transactions", dependencies=[Depends(authorize)])
 def history(account: str, limit: int = Query(50, ge=1, le=200), after: str = ""):
     with closing(connect()) as db:
         return [decode(row) for row in db.execute(
@@ -74,7 +76,7 @@ def health():
         db.execute("SELECT 1").fetchone()
     return {"status":"ok"}
 
-@app.get("/analytics/overview")
+@app.get("/analytics/overview", dependencies=[Depends(authorize)])
 def overview():
     """Compute dashboard totals directly from committed payments."""
     if os.getenv("DATABASE_URL"):

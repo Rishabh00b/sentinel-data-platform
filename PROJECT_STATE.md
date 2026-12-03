@@ -21,3 +21,7 @@ Seven local tests pass, including recovery after forcibly stopping the API and r
 Kafka failed to format the mounted data volume due to AccessDeniedException. Added a one-shot volume ownership initializer. Historical sensitivity check: removing exact equality between amount and opening source balance reduced held-out average precision from 0.999655 to 0.578592. Reproduce with python -m scripts.evaluate_features /path/to/archive.zip.
 
 Simulator supports configurable duplicates, invalid amounts, event-time delays, burst size and unpaced JSONL. Eight local tests pass. Limited Connect discovery to the PostgreSQL connector and expanded its CI startup window after observing repeated scans of unused connector plugins.
+
+CDC recovery fix verified: run 47168092530 passed all jobs including event-ID matching in Kafka. Runtime evidence is consolidated in docs/validation.md. SQL session views added for canonical transactions and daily volume with conflict exclusion.
+
+Read/write API key authorization is implemented for payment and analytics routes. Nine tests pass locally. The Streamlit dashboard now has six views including account lookup, investigation by UUID and the measured historical model comparison. Visual acceptance remains pending.

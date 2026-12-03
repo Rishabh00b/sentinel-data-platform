@@ -52,3 +52,13 @@ class Ingestion(unittest.TestCase):
     def test_metrics_reflect_ingestion(self):
         self.post()
         self.assertIn("sentinel_stored_payments 1\n", self.client.get("/metrics").text)
+
+    def test_access_roles(self):
+        with patch.dict(os.environ,SENTINEL_READ_KEY="reader",SENTINEL_WRITE_KEY="writer"):
+            self.assertEqual(self.post().status_code,401)
+            self.assertEqual(self.client.post("/transactions",json=self.event,
+                headers={"X-API-Key":"reader"}).status_code,403)
+            self.assertEqual(self.client.post("/transactions",json=self.event,
+                headers={"X-API-Key":"writer"}).status_code,200)
+            self.assertEqual(self.client.get("/analytics/overview",
+                headers={"X-API-Key":"reader"}).status_code,200)

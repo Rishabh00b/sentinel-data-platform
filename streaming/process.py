@@ -34,6 +34,12 @@ def run():
         spark.sql("""MERGE INTO lake.sentinel.capture t USING incoming_capture s
             ON t.topic=s.topic AND t.partition=s.partition AND t.offset=s.offset
             WHEN NOT MATCHED THEN INSERT *""")
+        invalid = batch.where("invalid_reason IS NOT NULL").selectExpr(
+            "concat_ws(':',topic,CAST(partition AS STRING),CAST(offset AS STRING)) AS key",
+            "to_json(struct(topic,partition,offset,invalid_reason,raw)) AS value")
+        if not invalid.isEmpty():
+            (invalid.write.format("kafka").option("kafka.bootstrap.servers",os.environ["KAFKA_BOOTSTRAP"])
+             .option("topic","sentinel.invalid").save())
         if os.getenv("CLICKHOUSE_URL"):
             from serving import send
             valid = batch.where("invalid_reason IS NULL").selectExpr(

@@ -15,3 +15,8 @@ The table retains raw broker messages and validation outcomes. Merge keys preser
 For the optional analytical sink, set CLICKHOUSE_PASSWORD and start docker compose -f compose.yaml -f compose.analytics.yaml up -d clickhouse. Set CLICKHOUSE_URL to the HTTP address reachable from the Spark driver. Add --py-files streaming/serving.py to spark-submit. Each batch writes Iceberg and then posts valid rows to ClickHouse before Spark advances its checkpoint. Replaying a partially delivered batch may add physical duplicates. The payment_overview view uses FINAL over ReplacingMergeTree keyed by immutable payment ID. Query the view to obtain deduplicated totals. Local single-broker and single-node storage deployments have no node-level redundancy.
 
 For a Spark driver running on the same host as Docker, set KAFKA_BOOTSTRAP=localhost:19092 and CLICKHOUSE_URL=http://localhost:8123. Set SPARK_AVAILABLE_NOW=1 for a bounded catch-up run. The capture CI job checks the PostgreSQL event ID in Kafka and processes the resulting envelope to both sinks.
+
+## Canonical views
+Run streaming/views.sql after the capture table exists. Silver selects the earliest valid observation for each immutable payment ID and exposes conflict counts for investigation. Gold aggregates these canonical payments by UTC day and method. The local Hadoop catalog supports Spark session views; execute the SQL in the analytical session that will query them.
+
+Malformed records are preserved in Iceberg and sent to sentinel.invalid. The dead-letter key includes source topic, partition and offset. A crash after the Kafka write can redeliver the same key. Dead-letter consumers should deduplicate that key before opening an investigation.

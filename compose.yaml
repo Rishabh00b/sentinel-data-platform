@@ -18,6 +18,8 @@ services:
     depends_on:
       db: {condition: service_healthy}
     environment:
+      SENTINEL_WRITE_KEY: ${SENTINEL_WRITE_KEY:-}
+      SENTINEL_READ_KEY: ${SENTINEL_READ_KEY:-}
       DATABASE_URL: postgresql+psycopg://sentinel:${SENTINEL_PASSWORD}@db/sentinel
     command: ["sh","-c","python -m alembic upgrade head && exec python -m uvicorn sentinel.api:app --host 0.0.0.0"]
     ports: ["127.0.0.1:8000:8000"]

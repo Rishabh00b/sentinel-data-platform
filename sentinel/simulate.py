@@ -2,6 +2,7 @@
 import argparse
 from datetime import datetime, timedelta, timezone
 import json
+import os
 import random
 import time
 from uuid import UUID
@@ -49,7 +50,7 @@ def main():
     if args.count < 0 or args.rate <= 0 or (args.start and args.start.tzinfo is None):
         parser.error("Use a nonnegative count, positive rate, and timezone-aware start")
     sequence = scenarios(events(args.seed, args.start or datetime.now(timezone.utc)), args.seed, *probabilities)
-    with httpx.Client(trust_env=False, base_url="http://127.0.0.1:8000") as client:
+    with httpx.Client(headers={"X-API-Key":os.getenv("SENTINEL_WRITE_KEY","")},trust_env=False, base_url="http://127.0.0.1:8000") as client:
         sent = 0
         while args.count == 0 or sent < args.count:
             event = next(sequence)
