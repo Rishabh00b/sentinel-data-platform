@@ -31,7 +31,7 @@ def run():
 
     def persist(batch, batch_id):
         batch.createOrReplaceTempView("incoming_capture")
-        spark.sql("""MERGE INTO lake.sentinel.capture t USING incoming_capture s
+        batch.sparkSession.sql("""MERGE INTO lake.sentinel.capture t USING incoming_capture s
             ON t.topic=s.topic AND t.partition=s.partition AND t.offset=s.offset
             WHEN NOT MATCHED THEN INSERT *""")
         invalid = batch.where("invalid_reason IS NOT NULL").selectExpr(

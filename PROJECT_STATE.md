@@ -25,3 +25,5 @@ Simulator supports configurable duplicates, invalid amounts, event-time delays, 
 CDC recovery fix verified: run 47168092530 passed all jobs including event-ID matching in Kafka. Runtime evidence is consolidated in docs/validation.md. SQL session views added for canonical transactions and daily volume with conflict exclusion.
 
 Read/write API key authorization is implemented for payment and analytics routes. Nine tests pass locally. The Streamlit dashboard now has six views including account lookup, investigation by UUID and the measured historical model comparison. Visual acceptance remains pending.
+
+The first cross-sink CI run found a temporary view session mismatch. The merge now uses batch.sparkSession, which owns incoming_capture. Removed a connector search-path override after the running worker could not find PostgresConnector. The original discovery configuration had passed the CDC job.
