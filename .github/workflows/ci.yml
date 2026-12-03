@@ -16,6 +16,7 @@ jobs:
       - run: docker compose up -d --build
       - run: curl --retry 20 --retry-all-errors --retry-delay 2 --fail http://localhost:8000/health
       - run: python -m sentinel.simulate --count 4 --rate 20 --start 2026-01-01T00:00:00+00:00
+      - run: curl -fsS http://localhost:8000/analytics/overview | jq -e 'map(.payments) | add == 4'
       - run: docker compose exec -T db psql -U sentinel -Atc 'select count(*) from transactions' | grep -x 4
       - if: always()
         run: docker compose logs && docker compose down -v
@@ -39,6 +40,8 @@ jobs:
           expected=$(docker compose exec -T db psql -U sentinel -Atc 'select id from transactions')
           docker compose exec -T kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server kafka:9092 --topic sentinel.public.transactions --from-beginning --timeout-ms 60000 --max-messages 1 > /tmp/capture.json
           jq -e --arg id "$expected" '.after.id == $id' /tmp/capture.json
+      - if: failure()
+        run: docker compose logs --tail=100 kafka connect
       - if: always()
         run: docker compose down -v
   spark:

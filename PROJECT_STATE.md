@@ -10,3 +10,4 @@ CDC increment: added a bounded single-broker KRaft Compose overlay and a repeata
 GitHub Actions run 47166475543 passed the PostgreSQL build, Alembic upgrade, live simulator and persisted row-count check. CDC verification runs as a separate integration job.
 
 Added streaming/process.py and docs/spark.md for a bounded Spark-to-Iceberg capture job. Syntax checked; Spark/Iceberg runtime, canonical Silver deduplication, DLQ publication and ClickHouse serving remain unverified or pending.
+Added a Streamlit payment overview and an API aggregation test. Five local tests pass. Dashboard visual verification is pending.

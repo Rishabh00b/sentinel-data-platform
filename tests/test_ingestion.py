@@ -41,3 +41,10 @@ class Ingestion(unittest.TestCase):
         self.event["amount_paise"] = 10000000
         self.assertEqual(self.post().json()["assessment"]["score"],70)
         self.assertEqual(self.client.get("/transactions/"+self.event["id"]).status_code,200)
+
+    def test_overview_counts_committed_money_once(self):
+        self.event.update(amount_paise=12500000, method="UPI")
+        self.post()
+        self.post()
+        rows = self.client.get("/analytics/overview").json()
+        self.assertEqual(rows,[dict(method="UPI", payments=1, paise=12500000, alerts=1)])

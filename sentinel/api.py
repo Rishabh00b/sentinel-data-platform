@@ -73,3 +73,20 @@ def health():
     with closing(connect()) as db:
         db.execute("SELECT 1").fetchone()
     return {"status":"ok"}
+
+@app.get("/analytics/overview")
+def overview():
+    """Compute dashboard totals directly from committed payments."""
+    if os.getenv("DATABASE_URL"):
+        amount = "CAST(payload::jsonb->>'amount_paise' AS BIGINT)"
+        score = "CAST(assessment::jsonb->>'score' AS INTEGER)"
+        method = "payload::jsonb->>'method'"
+    else:
+        amount = "json_extract(payload, '$.amount_paise')"
+        score = "json_extract(assessment, '$.score')"
+        method = "json_extract(payload, '$.method')"
+    with closing(connect()) as db:
+        rows = db.execute(f"""SELECT {method} AS method, COUNT(*) AS payments,
+                          SUM({amount}) AS paise, SUM(CASE WHEN {score} >= 70 THEN 1 ELSE 0 END) AS alerts
+                          FROM transactions GROUP BY 1 ORDER BY 1""")
+        return [dict(row) for row in rows]

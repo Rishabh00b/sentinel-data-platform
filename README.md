@@ -37,3 +37,6 @@ python -m sentinel.simulate --count 10
 docker compose -f compose.yaml -f compose.stream.yaml exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server kafka:9092 --topic sentinel.public.transactions --from-beginning --max-messages 1 --timeout-ms 30000
 ```
 The connector uses an initial snapshot followed by pgoutput changes. Connector configuration contains the development database credential within the local broker's configuration topic. Restrict the Compose network and loopback API to your development machine. Single-node Kafka is for development.
+
+## Payment overview
+Start the API and simulator, install streamlit==1.45.1 and pandas==2.2.3, then run streamlit run sentinel/dashboard.py. The dashboard reads committed aggregates from /analytics/overview and shows payment count, INR volume and rule alerts by method. The lightweight overview currently queries the operational database.
