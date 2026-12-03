@@ -1,0 +1,8 @@
+{
+  "profile": "executor loopback SQLite, serial HTTP client",
+  "requests": 500,
+  "duration_s": 0.8388423900000817,
+  "requests_per_s": 596.0595291327031,
+  "p50_ms": 1.4030034999450436,
+  "p95_ms": 3.285405300016464
+}

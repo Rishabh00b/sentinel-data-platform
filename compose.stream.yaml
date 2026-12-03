@@ -1,5 +1,12 @@
 services:
+  broker-init:
+    image: apache/kafka:4.0.0
+    user: "0:0"
+    entrypoint: ["/bin/sh", "-ec", "chown appuser:appuser /data"]
+    volumes: [brokerdata:/data]
   kafka:
+    depends_on:
+      broker-init: {condition: service_completed_successfully}
     image: apache/kafka:4.0.0
     mem_limit: 800m
     environment:

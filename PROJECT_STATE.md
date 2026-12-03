@@ -15,3 +15,7 @@ Added a Streamlit payment overview and an API aggregation test. Five local tests
 GitHub Actions job 144470215855 successfully loaded the Kafka Spark source and ran two Iceberg merges on a hosted runner. ClickHouse analytical sink and deduplicated aggregate view implemented; cross-sink recovery still needs a live test.
 
 Added a Prometheus-compatible database gauge and optional Prometheus/Grafana overlay. Six API tests pass locally. The first CDC job timed out while waiting for Kafka Connect REST startup. Diagnostic logging added in CI.
+
+Seven local tests pass, including recovery after forcibly stopping the API and restarting against its existing database. A 500-request serial loopback benchmark on the execution host produced 596 requests/s and p95 3.29 ms. It measures only the SQLite HTTP path. See reports/benchmark.json and run python -m scripts.benchmark to repeat.
+
+Kafka failed to format the mounted data volume due to AccessDeniedException. Added a one-shot volume ownership initializer. Historical sensitivity check: removing exact equality between amount and opening source balance reduced held-out average precision from 0.999655 to 0.578592. Reproduce with python -m scripts.evaluate_features /path/to/archive.zip.

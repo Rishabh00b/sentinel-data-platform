@@ -1,0 +1,5 @@
+{
+  "removed": "amount == opening source balance",
+  "test_count": 300813,
+  "average_precision": 0.5785924385313878
+}
