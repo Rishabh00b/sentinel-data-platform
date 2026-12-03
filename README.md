@@ -40,3 +40,6 @@ The connector uses an initial snapshot followed by pgoutput changes. Connector c
 
 ## Payment overview
 Start the API and simulator, install streamlit==1.45.1 and pandas==2.2.3, then run streamlit run sentinel/dashboard.py. The dashboard reads committed aggregates from /analytics/overview and shows payment count, INR volume and rule alerts by method. The lightweight overview currently queries the operational database.
+
+## Monitor ingestion
+Set GRAFANA_PASSWORD, then run docker compose -f compose.yaml -f compose.monitor.yaml up -d. Open Grafana on localhost:3000 and use Explore with the provisioned Prometheus source. Query sentinel_stored_payments to inspect the database count or up{job="sentinel-api"} for scrape health. Prometheus retains two days of samples subject to a 256 MB size limit.

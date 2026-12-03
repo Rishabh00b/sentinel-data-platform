@@ -90,3 +90,13 @@ def overview():
                           SUM({amount}) AS paise, SUM(CASE WHEN {score} >= 70 THEN 1 ELSE 0 END) AS alerts
                           FROM transactions GROUP BY 1 ORDER BY 1""")
         return [dict(row) for row in rows]
+
+@app.get("/metrics", include_in_schema=False)
+def metrics():
+    from fastapi.responses import PlainTextResponse
+    with closing(connect()) as db:
+        total = db.execute("SELECT COUNT(*) AS total FROM transactions").fetchone()["total"]
+    return PlainTextResponse(
+        "# HELP sentinel_stored_payments Number of committed payments.\n"
+        "# TYPE sentinel_stored_payments gauge\n"
+        f"sentinel_stored_payments {total}\n", media_type="text/plain; version=0.0.4")

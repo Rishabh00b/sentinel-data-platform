@@ -4,6 +4,7 @@ from pyspark.sql import SparkSession, functions as F
 
 def run():
     spark = SparkSession.builder.appName("SentinelCapture").getOrCreate()
+    spark.conf.set("spark.sql.session.timeZone","UTC")
     spark.sql("CREATE NAMESPACE IF NOT EXISTS lake.sentinel")
     spark.sql("""CREATE TABLE IF NOT EXISTS lake.sentinel.capture (
         topic STRING, partition INT, offset BIGINT, broker_time TIMESTAMP,
@@ -33,6 +34,13 @@ def run():
         spark.sql("""MERGE INTO lake.sentinel.capture t USING incoming_capture s
             ON t.topic=s.topic AND t.partition=s.partition AND t.offset=s.offset
             WHEN NOT MATCHED THEN INSERT *""")
+        if os.getenv("CLICKHOUSE_URL"):
+            from serving import send
+            valid = batch.where("invalid_reason IS NULL").selectExpr(
+                "id", "account", "method", "amount_paise",
+                "CAST(event_time AS STRING) AS event_time", "score")
+            send(valid.toLocalIterator(), os.environ["CLICKHOUSE_URL"], os.environ["CLICKHOUSE_PASSWORD"])
+
 
     query = (checked.writeStream.foreachBatch(persist)
              .option("checkpointLocation",os.environ["SPARK_CHECKPOINT"])

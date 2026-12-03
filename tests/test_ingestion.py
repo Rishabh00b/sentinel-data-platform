@@ -48,3 +48,7 @@ class Ingestion(unittest.TestCase):
         self.post()
         rows = self.client.get("/analytics/overview").json()
         self.assertEqual(rows,[dict(method="UPI", payments=1, paise=12500000, alerts=1)])
+
+    def test_metrics_reflect_ingestion(self):
+        self.post()
+        self.assertIn("sentinel_stored_payments 1\n", self.client.get("/metrics").text)

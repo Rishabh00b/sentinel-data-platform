@@ -11,3 +11,7 @@ GitHub Actions run 47166475543 passed the PostgreSQL build, Alembic upgrade, liv
 
 Added streaming/process.py and docs/spark.md for a bounded Spark-to-Iceberg capture job. Syntax checked; Spark/Iceberg runtime, canonical Silver deduplication, DLQ publication and ClickHouse serving remain unverified or pending.
 Added a Streamlit payment overview and an API aggregation test. Five local tests pass. Dashboard visual verification is pending.
+
+GitHub Actions job 144470215855 successfully loaded the Kafka Spark source and ran two Iceberg merges on a hosted runner. ClickHouse analytical sink and deduplicated aggregate view implemented; cross-sink recovery still needs a live test.
+
+Added a Prometheus-compatible database gauge and optional Prometheus/Grafana overlay. Six API tests pass locally. The first CDC job timed out while waiting for Kafka Connect REST startup. Diagnostic logging added in CI.
