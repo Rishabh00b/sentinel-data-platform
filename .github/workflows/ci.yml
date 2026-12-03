@@ -19,3 +19,25 @@ jobs:
       - run: docker compose exec -T db psql -U sentinel -Atc 'select count(*) from transactions' | grep -x 4
       - if: always()
         run: docker compose logs && docker compose down -v
+  capture:
+    runs-on: ubuntu-latest
+    env:
+      SENTINEL_PASSWORD: ephemeral_ci_database
+      COMPOSE_FILE: compose.yaml:compose.stream.yaml
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: docker compose up -d --build
+      - run: curl --retry 60 --retry-all-errors --retry-delay 2 -f http://localhost:8083/connectors
+      - run: curl --retry 30 --retry-all-errors --retry-delay 2 -f http://localhost:8000/health
+      - run: python scripts/register_cdc.py
+      - run: python -m sentinel.simulate --count 1 --start 2026-01-01T00:00:00+00:00
+      - run: |
+          expected=$(docker compose exec -T db psql -U sentinel -Atc 'select id from transactions')
+          docker compose exec -T kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server kafka:9092 --topic sentinel.public.transactions --from-beginning --timeout-ms 60000 --max-messages 1 > /tmp/capture.json
+          jq -e --arg id "$expected" '.after.id == $id' /tmp/capture.json
+      - if: always()
+        run: docker compose down -v

@@ -6,3 +6,5 @@ The first API increment implements transaction submission, lookup, account histo
 Remaining backend work: normalized customer, device and merchant tables, investigations and audit history, authentication and roles. Remaining infrastructure: CDC deployment, Kafka topics, Spark processing, Iceberg and ClickHouse sinks, dashboard, metrics, recovery and load measurements. Later work includes additional models, interview material and verified release claims. See docs/architecture.md.
 
 CDC increment: added a bounded single-broker KRaft Compose overlay and a repeatable Debezium registration command. Requires a live Docker smoke test. Spark and downstream sinks remain pending. Verified the lightweight simulator through a live HTTP server: two identical batches of ten left ten persisted rows. Fixed loopback traffic handling in environments with HTTP proxies.
+
+GitHub Actions run 47166475543 passed the PostgreSQL build, Alembic upgrade, live simulator and persisted row-count check. CDC verification runs as a separate integration job.
