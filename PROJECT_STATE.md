@@ -1,31 +1,24 @@
-# Implementation status
-Verified locally with Python 3.12.16: historical ZIP scan, logistic regression fit, validation threshold selection, temporal evaluation, SQLite API tests. Four tests cover concurrent duplicate submission, payload conflict, rejected amount and scoring at the rule boundary.
+# Sentinel implementation status
 
-The first API increment implements transaction submission, lookup, account history, application health and rule evidence. PostgreSQL adapter, migration, Docker Compose and CI are included. Docker is unavailable on the development executor. PostgreSQL dependency installation here timed out. CI is the next verification environment. Hardware values from the brief are self-reported and direct Windows measurements are pending.
+## Verified
+- GitHub Actions [run 47169012209](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47169012209) passed the database, Spark runtime and capture jobs. Capture compared a submitted payment ID to its Debezium envelope, processed it with Spark into Iceberg and checked the ClickHouse aggregate. The warehouse used local filesystem storage on the runner.
+- [Dashboard and backend check](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47169268858/job/144477812461) passed on the investigation-history commit. It validates the PostgreSQL migration, live ingestion, overview total and historical model page.
+- Ten local tests passed. Coverage includes concurrent replay, changed-payload conflicts, invalid amounts, role enforcement, review history, overview totals, generator faults, metrics and restart recovery.
+- Scanned all 6,362,620 historical rows. Training, threshold selection and held-out evaluation completed. Average precision fell from 0.999655 to 0.578592 when the exact balance equality feature was removed. See reports/history.json, reports/ablation.json and reports/model.json.
+- A serial 500-payment HTTP test against SQLite on the executor measured 596 requests/s with p95 latency of 3.29 ms. These are isolated API measurements. See reports/benchmark.json.
 
-Remaining backend work: normalized customer, device and merchant tables, investigations and audit history, authentication and roles. Remaining infrastructure: CDC deployment, Kafka topics, Spark processing, Iceberg and ClickHouse sinks, dashboard, metrics, recovery and load measurements. Later work includes additional models, interview material and verified release claims. See docs/architecture.md.
+## Implemented with narrower verification
+- The six Streamlit views include an overview, account history, payment investigation, business analytics, API health and historical model results. Two pages have CI runtime checks.
+- Dead-letter publication uses the source topic-partition-offset key. Silver and Gold SQL are session views. A full forced streaming failure/replay test, malformed-event capture, and conflict handling across sinks still need integration coverage.
+- Prometheus and Grafana Compose services and data source provisioning are present. The HTTP gauge is tested. Visual acceptance and Windows load testing remain open.
+- The API development profile uses SQLite. The production-style profile uses PostgreSQL and Alembic. Optional read/write credentials protect the transaction and analytics routes. The default local profile binds to loopback.
+- Memory caps and an optional ML container target the user-supplied 16 GB configuration. Actual available Windows RAM, current project-drive free space, WSL2 and Docker allocation require output from scripts/hardware.ps1 on that machine.
 
-CDC increment: added a bounded single-broker KRaft Compose overlay and a repeatable Debezium registration command. Requires a live Docker smoke test. Spark and downstream sinks remain pending. Verified the lightweight simulator through a live HTTP server: two identical batches of ten left ten persisted rows. Fixed loopback traffic handling in environments with HTTP proxies.
+## Open work
+See GitHub issues 1–4 for hardware verification, cross-sink recovery, normalized customer/merchant/device data, S3-compatible object storage and release validation. Current lakehouse runs use filesystem storage. The dashboard overview reads committed operational data. A ClickHouse-backed dashboard, richer rules, alert workflows and distributed load benchmarks remain future work.
 
-GitHub Actions run 47166475543 passed the PostgreSQL build, Alembic upgrade, live simulator and persisted row-count check. CDC verification runs as a separate integration job.
+## Reproduce
+Follow README.md for service startup. Run python -m unittest discover -s tests -v, python -m scripts.benchmark, python scripts/history.py /path/to/archive.zip and python -m scripts.evaluate_features /path/to/archive.zip. View .github/workflows/ci.yml for exact hosted Docker and Spark commands.
 
-Added streaming/process.py and docs/spark.md for a bounded Spark-to-Iceberg capture job. Syntax checked; Spark/Iceberg runtime, canonical Silver deduplication, DLQ publication and ClickHouse serving remain unverified or pending.
-Added a Streamlit payment overview and an API aggregation test. Five local tests pass. Dashboard visual verification is pending.
-
-GitHub Actions job 144470215855 successfully loaded the Kafka Spark source and ran two Iceberg merges on a hosted runner. ClickHouse analytical sink and deduplicated aggregate view implemented; cross-sink recovery still needs a live test.
-
-Added a Prometheus-compatible database gauge and optional Prometheus/Grafana overlay. Six API tests pass locally. The first CDC job timed out while waiting for Kafka Connect REST startup. Diagnostic logging added in CI.
-
-Seven local tests pass, including recovery after forcibly stopping the API and restarting against its existing database. A 500-request serial loopback benchmark on the execution host produced 596 requests/s and p95 3.29 ms. It measures only the SQLite HTTP path. See reports/benchmark.json and run python -m scripts.benchmark to repeat.
-
-Kafka failed to format the mounted data volume due to AccessDeniedException. Added a one-shot volume ownership initializer. Historical sensitivity check: removing exact equality between amount and opening source balance reduced held-out average precision from 0.999655 to 0.578592. Reproduce with python -m scripts.evaluate_features /path/to/archive.zip.
-
-Simulator supports configurable duplicates, invalid amounts, event-time delays, burst size and unpaced JSONL. Eight local tests pass. Limited Connect discovery to the PostgreSQL connector and expanded its CI startup window after observing repeated scans of unused connector plugins.
-
-CDC recovery fix verified: run 47168092530 passed all jobs including event-ID matching in Kafka. Runtime evidence is consolidated in docs/validation.md. SQL session views added for canonical transactions and daily volume with conflict exclusion.
-
-Read/write API key authorization is implemented for payment and analytics routes. Nine tests pass locally. The Streamlit dashboard now has six views including account lookup, investigation by UUID and the measured historical model comparison. Visual acceptance remains pending.
-
-The first cross-sink CI run found a temporary view session mismatch. The merge now uses batch.sparkSession, which owns incoming_capture. Removed a connector search-path override after the running worker could not find PostgresConnector. The original discovery configuration had passed the CDC job.
-
-Added append-only payment review history with a foreign key, migration 002, duplicate protection and read/write role checks. Ten local tests pass. The optional ML Compose profile limits the historical run to two CPUs and 2 GiB RAM. The native Python training run was verified.
+## Resolved integration errors
+Kafka initially lacked write access to the data volume. A one-shot initializer fixes ownership. A narrowed plugin-discovery path hid the PostgreSQL connector and was removed. The first Spark streaming merge referenced a session-scoped view through the driver session; it now executes in the microbatch session.

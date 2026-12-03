@@ -1,4 +1,6 @@
 # Sentinel
+The hosted integration test follows a generated payment through FastAPI, PostgreSQL, Debezium, Kafka and Spark into Iceberg and ClickHouse. See [the passing run](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47169012209).
+
 Sentinel accepts simulated INR payments, persists each payment once, and returns an explainable risk assessment. The historical experiment uses a separate labeled CSV. See reports/history.json for full counts, inferred types and evaluation metrics.
 
 ## Run locally
