@@ -33,6 +33,7 @@ services:
     ports: ["127.0.0.1:8083:8083"]
     environment:
       BOOTSTRAP_SERVERS: kafka:9092
+      CONNECT_PLUGIN_PATH: /kafka/connect/debezium-connector-postgres
       GROUP_ID: sentinel-connect
       CONFIG_STORAGE_TOPIC: sentinel.configs
       OFFSET_STORAGE_TOPIC: sentinel.offsets

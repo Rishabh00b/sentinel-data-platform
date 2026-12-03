@@ -19,3 +19,5 @@ Added a Prometheus-compatible database gauge and optional Prometheus/Grafana ove
 Seven local tests pass, including recovery after forcibly stopping the API and restarting against its existing database. A 500-request serial loopback benchmark on the execution host produced 596 requests/s and p95 3.29 ms. It measures only the SQLite HTTP path. See reports/benchmark.json and run python -m scripts.benchmark to repeat.
 
 Kafka failed to format the mounted data volume due to AccessDeniedException. Added a one-shot volume ownership initializer. Historical sensitivity check: removing exact equality between amount and opening source balance reduced held-out average precision from 0.999655 to 0.578592. Reproduce with python -m scripts.evaluate_features /path/to/archive.zip.
+
+Simulator supports configurable duplicates, invalid amounts, event-time delays, burst size and unpaced JSONL. Eight local tests pass. Limited Connect discovery to the PostgreSQL connector and expanded its CI startup window after observing repeated scans of unused connector plugins.
