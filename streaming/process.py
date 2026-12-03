@@ -42,10 +42,13 @@ def run():
             send(valid.toLocalIterator(), os.environ["CLICKHOUSE_URL"], os.environ["CLICKHOUSE_PASSWORD"])
 
 
-    query = (checked.writeStream.foreachBatch(persist)
-             .option("checkpointLocation",os.environ["SPARK_CHECKPOINT"])
-             .trigger(processingTime="10 seconds").start())
-    query.awaitTermination()
+    writer = (checked.writeStream.foreachBatch(persist)
+             .option("checkpointLocation",os.environ["SPARK_CHECKPOINT"]))
+    if os.getenv("SPARK_AVAILABLE_NOW") == "1":
+        writer = writer.trigger(availableNow=True)
+    else:
+        writer = writer.trigger(processingTime="10 seconds")
+    writer.start().awaitTermination()
 
 if __name__ == "__main__":
     run()
