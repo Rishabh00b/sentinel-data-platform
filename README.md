@@ -26,3 +26,14 @@ In PowerShell, set $env:SENTINEL_PASSWORD to a local random URL-safe value and r
 
 ## Architecture
 See docs/architecture.md for the target pipeline, persistence boundaries and verification status. PROJECT_STATE.md tracks outstanding work.
+
+## Run the CDC increment
+With the local database password set, run the following commands from WSL. Wait for the Connect REST service to respond before registration.
+```sh
+docker compose -f compose.yaml -f compose.stream.yaml up --build -d
+curl --retry 30 --retry-all-errors --retry-delay 2 -f http://localhost:8083/connectors
+python scripts/register_cdc.py
+python -m sentinel.simulate --count 10
+docker compose -f compose.yaml -f compose.stream.yaml exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server kafka:9092 --topic sentinel.public.transactions --from-beginning --max-messages 1 --timeout-ms 30000
+```
+The connector uses an initial snapshot followed by pgoutput changes. Connector configuration contains the development database credential within the local broker's configuration topic. Restrict the Compose network and loopback API to your development machine. Single-node Kafka is for development.
