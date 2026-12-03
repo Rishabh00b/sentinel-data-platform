@@ -1,0 +1,75 @@
+"""Loopback development service with durable, atomic event ingestion."""
+import json
+import os
+import sqlite3
+from contextlib import closing
+from datetime import timezone, datetime
+from typing import Literal
+from uuid import UUID
+
+from fastapi import FastAPI, HTTPException, Query
+from pydantic import AwareDatetime, BaseModel, Field
+
+app = FastAPI(title="Sentinel", version="0.1.0")
+
+class Transaction(BaseModel, extra="forbid"):
+    id: UUID
+    account: str = Field(pattern=r"^A[0-9]{1,12}$")
+    method: Literal["UPI", "CARD", "WALLET", "TRANSFER"]
+    amount_paise: int = Field(gt=0, le=10**12, strict=True)
+    occurred_at: AwareDatetime
+
+def connect():
+    if os.getenv("DATABASE_URL"):
+        from sentinel.postgres import Connection
+        return Connection()
+    db = sqlite3.connect(os.getenv("SENTINEL_DB", "sentinel.db"), timeout=10)
+    db.row_factory = sqlite3.Row
+    db.execute("""CREATE TABLE IF NOT EXISTS transactions
+               (id TEXT PRIMARY KEY, account TEXT NOT NULL, payload TEXT NOT NULL,
+                assessment TEXT NOT NULL)""")
+    db.execute("CREATE INDEX IF NOT EXISTS by_account ON transactions(account, id)")
+    return db
+
+def assess(event):
+    reasons = []
+    if event.amount_paise >= 10000000:
+        reasons.append({"rule":"large_amount", "reason":"Amount is at least INR 100,000"})
+    return dict(version="1", score=70 if reasons else 0, reasons=reasons,
+                assessed_at=datetime.now(timezone.utc).isoformat())
+
+def decode(row):
+    return dict(transaction=json.loads(row["payload"]), assessment=json.loads(row["assessment"]))
+
+@app.post("/transactions")
+def submit(event: Transaction):
+    event.occurred_at = event.occurred_at.astimezone(timezone.utc)
+    payload = event.model_dump_json()
+    with closing(connect()) as db, db:
+        db.execute("""INSERT INTO transactions VALUES (?,?,?,?)
+                   ON CONFLICT(id) DO NOTHING""",
+                   (str(event.id), event.account, payload, json.dumps(assess(event))))
+        row = db.execute("SELECT * FROM transactions WHERE id=?", (str(event.id),)).fetchone()
+        if row["payload"] != payload:
+            raise HTTPException(409, "Transaction ID already has a different payload")
+        return decode(row)
+
+@app.get("/transactions/{event_id}")
+def get(event_id: UUID):
+    with closing(connect()) as db:
+        row = db.execute("SELECT * FROM transactions WHERE id=?", (str(event_id),)).fetchone()
+    if row is None:
+        raise HTTPException(404, "Unknown transaction")
+    return decode(row)
+
+@app.get("/transactions")
+def history(account: str, limit: int = Query(50, ge=1, le=200), after: str = ""):
+    with closing(connect()) as db:
+        return [decode(row) for row in db.execute(
+            "SELECT * FROM transactions WHERE account=? AND id>? ORDER BY id LIMIT ?", (account, after, limit))]
+
+@app.get("/health")
+def health():
+    with closing(connect()) as db:
+        db.execute("SELECT 1").fetchone()
+    return {"status":"ok"}

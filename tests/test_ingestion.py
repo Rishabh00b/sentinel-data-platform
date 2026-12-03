@@ -1,0 +1,43 @@
+import os
+import tempfile
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from unittest.mock import patch
+from fastapi.testclient import TestClient
+from sentinel.api import app
+from sentinel.simulate import events
+
+class Ingestion(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        env = patch.dict(os.environ, SENTINEL_DB=directory.name+"/test.db")
+        env.start()
+        self.addCleanup(env.stop)
+        self.client = TestClient(app)
+        self.event = next(events(1, datetime(2026,1,1,tzinfo=timezone.utc)))
+
+    def post(self):
+        return self.client.post("/transactions",json=self.event)
+
+    def test_concurrent_retries(self):
+        with ThreadPoolExecutor(4) as pool:
+            results = list(pool.map(lambda _: self.post().json(), range(12)))
+        self.assertIn("assessment",results[0])
+        self.assertTrue(all(item == results[0] for item in results))
+        self.assertEqual([results[0]],self.client.get("/transactions",params={"account":self.event["account"]}).json())
+
+    def test_conflict(self):
+        self.assertEqual(self.post().status_code,200)
+        self.event["amount_paise"] += 1
+        self.assertEqual(self.post().status_code,409)
+
+    def test_invalid_amount(self):
+        self.event["amount_paise"] = -1
+        self.assertEqual(self.post().status_code,422)
+
+    def test_scoring_boundary(self):
+        self.event["amount_paise"] = 10000000
+        self.assertEqual(self.post().json()["assessment"]["score"],70)
+        self.assertEqual(self.client.get("/transactions/"+self.event["id"]).status_code,200)

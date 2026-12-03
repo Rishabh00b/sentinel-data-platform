@@ -1,2 +1,28 @@
-# sentinel-data-platform
-Production-style real-time financial transaction intelligence and fraud detection platform built with Apache Kafka, PySpark, Debezium, Apache Iceberg, ClickHouse, FastAPI and Python.
+# Sentinel
+Sentinel accepts simulated INR payments, persists each payment once, and returns an explainable risk assessment. The historical experiment uses a separate labeled CSV. See reports/history.json for full counts, inferred types and evaluation metrics.
+
+## Run locally
+Use Python 3.12 from the repository root.
+```sh
+python -m pip install -r requirements.txt
+python -m uvicorn sentinel.api:app
+```
+In another terminal:
+```sh
+python -m sentinel.simulate --count 100 --seed 42 --rate 10 --start 2026-01-01T00:00:00+00:00
+python -m unittest discover -s tests -v
+```
+Open http://127.0.0.1:8000/docs to submit a payment or query an account. Reuse the same seed and start instant to replay a batch. Use --count 0 for continuous ingestion. The SQLite database defaults to sentinel.db. Bind the development service to loopback while authentication is pending.
+
+## Historical experiment
+```sh
+python -m pip install -r requirements-history.txt
+python scripts/history.py /path/to/archive.zip
+```
+The reader scans 100,000 rows per chunk. Training uses all early frauds and a seeded 2% sample of early negatives through step 400. Steps 401–500 select the maximum-F1 threshold. Later steps form the untouched test set. Inputs use amount, starting balances, payment type, and whether the transfer empties the source account. Synthetic fraud patterns can make balance equality particularly predictive. The historical classifier has no demonstrated validity on the independently generated INR stream.
+
+## PostgreSQL
+In PowerShell, set $env:SENTINEL_PASSWORD to a local random URL-safe value and run docker compose up --build. Compose starts PostgreSQL with logical replication support, applies the Alembic migration and starts FastAPI. The API binds to loopback. The database stays on the Compose network. Run scripts/hardware.ps1 on the target Windows host to capture available memory, disk, processors and Docker allocation before increasing limits.
+
+## Architecture
+See docs/architecture.md for the target pipeline, persistence boundaries and verification status. PROJECT_STATE.md tracks outstanding work.

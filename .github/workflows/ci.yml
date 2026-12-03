@@ -1,0 +1,21 @@
+name: Sentinel CI
+on: [push, pull_request]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      SENTINEL_PASSWORD: ephemeral_ci_database
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt ruff==0.11.13
+      - run: ruff check --select E9,F63,F7,F82 .
+      - run: python -m unittest discover -s tests -v
+      - run: docker compose up -d --build
+      - run: curl --retry 20 --retry-all-errors --retry-delay 2 --fail http://localhost:8000/health
+      - run: python -m sentinel.simulate --count 4 --rate 20 --start 2026-01-01T00:00:00+00:00
+      - run: docker compose exec -T db psql -U sentinel -Atc 'select count(*) from transactions' | grep -x 4
+      - if: always()
+        run: docker compose logs && docker compose down -v

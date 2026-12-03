@@ -1,0 +1,55 @@
+{
+  "rows": 6362620,
+  "schema": {
+    "step": "int64",
+    "type": "object",
+    "amount": "float64",
+    "nameOrig": "object",
+    "oldbalanceOrg": "float64",
+    "newbalanceOrig": "float64",
+    "nameDest": "object",
+    "oldbalanceDest": "float64",
+    "newbalanceDest": "float64",
+    "isFraud": "int64",
+    "isFlaggedFraud": "int64"
+  },
+  "missing": {
+    "step": 0,
+    "type": 0,
+    "amount": 0,
+    "nameOrig": 0,
+    "oldbalanceOrg": 0,
+    "newbalanceOrig": 0,
+    "nameDest": 0,
+    "oldbalanceDest": 0,
+    "newbalanceDest": 0,
+    "isFraud": 0,
+    "isFlaggedFraud": 0
+  },
+  "classes": {
+    "0": 6354407,
+    "1": 8213
+  },
+  "types": {
+    "PAYMENT": 2151495,
+    "TRANSFER": 532909,
+    "CASH_OUT": 2237500,
+    "DEBIT": 41432,
+    "CASH_IN": 1399284
+  },
+  "split_sizes": [
+    119885,
+    274777,
+    300813
+  ],
+  "threshold": 0.23214110651724734,
+  "tn": 298161,
+  "fp": 0,
+  "fn": 11,
+  "tp": 2641,
+  "precision": 1.0,
+  "recall": 0.9958521870286576,
+  "f1": 0.9979217834876252,
+  "fpr": 0.0,
+  "average_precision": 0.9996552063643556
+}

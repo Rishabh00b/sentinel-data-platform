@@ -1,0 +1,25 @@
+services:
+  db:
+    image: postgres:16.9
+    command: ["postgres","-c","wal_level=logical","-c","max_wal_size=512MB","-c","max_slot_wal_keep_size=1GB"]
+    mem_limit: 640m
+    environment:
+      POSTGRES_USER: sentinel
+      POSTGRES_PASSWORD: ${SENTINEL_PASSWORD:?Set SENTINEL_PASSWORD to a random URL-safe password}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD","pg_isready","-U","sentinel"]
+      interval: 3s
+      retries: 20
+      timeout: 2s
+  api:
+    build: .
+    mem_limit: 384m
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      DATABASE_URL: postgresql+psycopg://sentinel:${SENTINEL_PASSWORD}@db/sentinel
+    command: ["sh","-c","python -m alembic upgrade head && exec python -m uvicorn sentinel.api:app --host 0.0.0.0"]
+    ports: ["127.0.0.1:8000:8000"]
+volumes:
+  pgdata:

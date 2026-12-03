@@ -1,0 +1,1 @@
+Use Python and SQL. Keep records synthetic and credentials external. Preserve replay semantics and transaction identifiers. Run the unit suite before committing. Record actual execution, dataset splits, and unresolved limitations in PROJECT_STATE.md. Keep main private until the owner approves publication.

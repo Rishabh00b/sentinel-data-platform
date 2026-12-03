@@ -1,0 +1,6 @@
+# Implementation status
+Verified locally with Python 3.12.16: historical ZIP scan, logistic regression fit, validation threshold selection, temporal evaluation, SQLite API tests. Four tests cover concurrent duplicate submission, payload conflict, rejected amount and scoring at the rule boundary.
+
+The first API increment implements transaction submission, lookup, account history, application health and rule evidence. PostgreSQL adapter, migration, Docker Compose and CI are included. Docker is unavailable on the development executor. PostgreSQL dependency installation here timed out. CI is the next verification environment. Hardware values from the brief are self-reported and direct Windows measurements are pending.
+
+Remaining backend work: normalized customer, device and merchant tables, investigations and audit history, authentication and roles. Remaining infrastructure: CDC deployment, Kafka topics, Spark processing, Iceberg and ClickHouse sinks, dashboard, metrics, recovery and load measurements. Later work includes additional models, interview material and verified release claims. See docs/architecture.md.
