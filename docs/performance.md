@@ -44,6 +44,6 @@ See [the machine-readable comparison](../reports/optimization-ci.json), the [bas
 
 Use these as separate operating points. Hardware, storage, load rate, and workloads differ. The Windows samples do not establish a local-vs-hosted speedup or a maximum sustainable rate. Windows PostgreSQL p95 timings were 26.179 ms acquiring a connection, 24.727 ms for SQL and 9.912 ms for commit. These are independent quantiles.
 
-After the Windows run, the owner reported 3.6 GiB WSL memory used out of the reported 4.0 GiB and 7.5 MiB of 2 GiB swap used. Container figures were captured after the load drained. They describe the snapshot rather than peak demand. The local evidence covers the filesystem deployment. S3 replay and the monitoring profile have hosted evidence.
+After the Windows run, the owner reported 3.6 GiB WSL memory used and 4.0 GiB available and 7.5 MiB of 2 GiB swap used. Container figures were captured after the load drained. They describe the snapshot rather than peak demand. The local evidence covers the filesystem deployment. S3 replay and the monitoring profile have hosted evidence.
 
 [Hardware and resource snapshot](../reports/windows-environment.json) · [Exact smoke results](../reports/windows-smoke.json) · [Exact sustained results](../reports/windows-profile.json)
