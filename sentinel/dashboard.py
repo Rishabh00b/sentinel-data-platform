@@ -10,6 +10,7 @@ import streamlit as st
 
 st.set_page_config(page_title="Sentinel | Payment intelligence", layout="wide")
 st.sidebar.title("Sentinel")
+st.sidebar.caption("Payment intelligence workspace")
 page = st.sidebar.radio("View", ["Payment overview","Account activity","Investigate payment",
                                  "Business analytics","Engineering health","Historical model"])
 refresh = st.sidebar.toggle("Auto refresh every 5 seconds", value=False)
@@ -35,7 +36,7 @@ def model_results():
             for label,models in comparison["models"].items() for model,values in models.items()]
     table = pd.DataFrame(rows)
     st.bar_chart(table, x="Model", y="Average precision",color="Features")
-    st.dataframe(table,hide_index=True)
+    st.dataframe(table,hide_index=True,column_config={key: st.column_config.NumberColumn(format="%.4f") for key in ("Average precision","Precision","Recall","F1")})
 
 def engineering():
     health = request("/health")
@@ -43,6 +44,7 @@ def engineering():
     measurements = [line.split() for line in text.splitlines() if line.startswith("sentinel_")]
     st.metric("Operational database",health["status"])
     selected = dict(measurements)
+    st.caption("Latest samples from the API and Spark. Unavailable values have yet to be reported.")
     series = {
         "sentinel_stored_payments": "Committed payments",
         "sentinel_kafka_offsets_behind_at_batch_end": "Offsets behind",
@@ -54,6 +56,7 @@ def engineering():
         col.metric(title,f"{float(value):,.2f}" if value is not None else "Unavailable")
 
 def overview():
+    st.caption("Served payment volume and rule alerts by method.")
     rows = request("/analytics/overview")
     if not rows:
         st.info("No processed payments yet.")
@@ -72,21 +75,28 @@ def overview():
     alerts.metric("Rule alerts",f"{frame.alerts.sum():,}",border=True)
     st.subheader("Payment volume by method")
     st.bar_chart(frame["INR"],color="#50dfbf")
-    st.dataframe(frame)
+    st.dataframe(frame,column_config={"INR":st.column_config.NumberColumn("Value in INR",format="₹%.2f")})
 
 def account_activity():
-    account = st.text_input("Synthetic account ID",placeholder="A42")
+    st.caption("Inspect recent transactions in the operational payment ledger.")
+    account = st.text_input("Synthetic account ID",placeholder="A42").strip()
     if account:
         rows = request("/transactions",{"account":account,"limit":100})
         if rows:
             frame = pd.json_normalize(rows)
             frame["transaction.occurred_at"] = pd.to_datetime(frame["transaction.occurred_at"],utc=True)
-            st.dataframe(frame.sort_values("transaction.occurred_at",ascending=False),hide_index=True)
+            visible = frame.rename(columns={
+                "transaction.id":"Payment ID","transaction.method":"Method",
+                "transaction.occurred_at":"Event time (UTC)","assessment.score":"Risk score",
+                "transaction.amount_paise":"Paise"})
+            st.dataframe(visible.sort_values("Event time (UTC)",ascending=False)[
+                ["Payment ID","Event time (UTC)","Method","Paise","Risk score"]],hide_index=True)
         else:
             st.info("No payments for this account.")
 
 def investigate():
-    value = st.text_input("Payment UUID")
+    st.caption("Look up the original payment, scoring reasons and review decisions.")
+    value = st.text_input("Payment UUID").strip()
     if not value:
         return
     try:
@@ -96,7 +106,12 @@ def investigate():
         return
     rows = request(route)
     st.metric("Rule score",rows["assessment"]["score"],border=True)
-    st.json(rows)
+    event = rows["transaction"]
+    a,b = st.columns(2)
+    a.metric("Amount", f"₹{event['amount_paise']/100:,.2f}", border=True)
+    b.metric("Method",event["method"],border=True)
+    with st.expander("Payment and scoring evidence"):
+        st.json(rows)
     st.subheader("Review history")
     reviews = request(route+"/reviews")
     if reviews:
@@ -105,14 +120,18 @@ def investigate():
         st.caption("No reviews recorded.")
 
 def entity_analytics():
-    group = st.radio("Analyze",["merchant","customer"],horizontal=True)
+    st.caption("Payment rankings by customer, account, merchant or device.")
+    group = st.radio("Analyze",["merchant","customer","account","device"],horizontal=True,
+                     format_func=str.title)
     rows = request("/analytics/entities",{"group":group,"limit":20})
-    if rows:
-        frame = pd.DataFrame(rows).set_index("entity")
-        st.bar_chart(frame["payments"],color="#50dfbf",horizontal=True)
-        st.dataframe(frame)
-    else:
-        st.info("No entity activity. Generate payments with --with-entities to populate this table.")
+    if not rows:
+        st.info("No matching entity activity. Generate payments with --with-entities.")
+        return
+    frame = pd.DataFrame(rows).set_index("entity")
+    if "paise" in frame:
+        frame["INR"] = frame.pop("paise") / 100
+    st.bar_chart(frame["payments"],color="#50dfbf",horizontal=True)
+    st.dataframe(frame,column_config={"INR":st.column_config.NumberColumn("Value in INR",format="₹%.2f")})
 
 @st.fragment(run_every="5s" if refresh and page != "Historical model" else None)
 def render():

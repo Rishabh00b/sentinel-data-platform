@@ -27,8 +27,16 @@
 
 ## Release work still open
 - Verify Windows CPU, free RAM, disk and Docker memory allocation on the target machine using scripts/hardware.ps1. Resource limits follow the supplied configuration pending measurements.
-- Measure sustained throughput with longer trials and tune ingestion and processing before targeting 500 or 1,000 achieved transactions/s. Hosted warm trials lasted five to ten seconds at the offered rates and took longer to drain.
-- Expand analytical entity dimensions and complete the local release demonstration. Track these items in GitHub issues 1–4.
+- The 180-second hosted trials validate operation around 120 offered payments/s. Higher sustained rates and a matched-hardware tail-latency investigation remain open.
+- Complete the local release demonstration and characterize the higher API tail. Track target Windows and performance work in GitHub issues 1, 2 and 4.
 - Keep the repository private during validation. Publication requires owner approval.
 
 See README.md, docs/traceability.md, docs/windows.md and docs/interview-questions.md for setup, traceability and 100 interview exercises.
+
+## Final optimization candidate
+
+- [Baseline and first candidate](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47259328636) and [tuned hosted profile](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47260519173) offered 120 submissions/s for 180 seconds each. Every trial reconciled 21,600 IDs and their paise amounts. The tuned run measured 119.93 HTTP payments/s, 114.87 analytically visible payments/s and 17.72 s visibility p95, versus the baseline's 120.00, 112.70 and 19.91 s. HTTP p95 rose from 215.62 to 322.66 ms. Runner variability and the higher API tail remain release notes. The earlier 3-second trigger candidate regressed and was superseded.
+- The optimized ingress returns a newly inserted payment directly and writes related PostgreSQL records in one statement in the same transaction. Timings separate acquisition, SQL and commit. Spark reuses bounded decoded and canonical data, limits Gold source reads to affected event time ranges and keeps durable Iceberg checkpoints and replay keys intact.
+- [Tuned portfolio CI](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47260519073) passed the 15 application tests, forced S3-backed serving outage/recovery and replay, four ClickHouse entity assertions, and six live Streamlit captures. The forced restart took 29 seconds including driver startup. Legacy payments derive customers from account; legacy merchant and device fields may be absent.
+- The same hosted revision audited resolved Python requirements after upgrading Streamlit and Pillow, with no known vulnerabilities reported. The reachable-history check scanned 256 blobs with zero pattern findings. The scan covers common token and key formats and restricted dataset extensions or headers. The Python audit does not cover Maven packages or container images.
+- [Performance details](docs/performance.md), [six captured pages](docs/screenshots.md), [copyable Windows commands](docs/windows.md), and [v1.0.0 candidate notes and resume bullets](docs/release-v1.md) are included. A release tag remains pending the Windows target run and release review.

@@ -1,7 +1,8 @@
 """Measure HTTP ingestion and ClickHouse visibility of unique synthetic payments."""
 import argparse
 import asyncio
-from datetime import datetime, timezone
+from collections import defaultdict, deque
+from datetime import datetime, timedelta, timezone
 from itertools import islice
 import json
 import os
@@ -19,9 +20,15 @@ def percentiles(values):
             for percent in (50,95,99)}
 
 async def benchmark(args):
-    workload = list(islice(events(42,datetime.now(timezone.utc)),args.count))
+    epoch = datetime.now(timezone.utc)
+    workload = list(islice(events(42,epoch),args.count))
+    if args.duration:
+        for index,event in enumerate(workload):
+            event["occurred_at"] = (epoch+timedelta(seconds=index/args.rate)).isoformat()
     pending = {uuid.UUID(event["id"]):event["amount_paise"] for event in workload}
     sent, visible, writes, queries = {}, {}, [], []
+    waiting = deque()
+    timings = defaultdict(list)
     gate = asyncio.Semaphore(args.concurrency)
     async with (httpx.AsyncClient(trust_env=False, timeout=20,
                 headers={"X-API-Key":os.getenv("SENTINEL_WRITE_KEY","")}) as api,
@@ -33,15 +40,26 @@ async def benchmark(args):
             await asyncio.sleep(max(0,start + index/args.rate - time.monotonic()))
             async with gate:
                 submitted = time.monotonic()
-                sent[uuid.UUID(event["id"])] = submitted
-                (await api.post(args.api+"/transactions",json=event)).raise_for_status()
+                ident = uuid.UUID(event["id"])
+                sent[ident] = submitted
+                result = await api.post(args.api+"/transactions",json=event)
+                result.raise_for_status()
+                waiting.append(ident)
+                for value in result.headers.get("Server-Timing","").split(","):
+                    key, sep, duration = value.strip().partition(";dur=")
+                    if sep:
+                        timings[key].append(float(duration))
                 writes.append((time.monotonic()-submitted)*1000)
 
         async def poll():
             deadline = start + args.count/args.rate + args.timeout
             total = 0
             while pending and time.monotonic() < deadline:
-                listing = ",".join(f"'{event}'" for event in pending)
+                if not waiting:
+                    await asyncio.sleep(.25)
+                    continue
+                chunk = [waiting.popleft() for _ in range(min(2000,len(waiting)))]
+                listing = ",".join(f"'{event}'" for event in chunk)
                 query = ("SELECT id,amount_paise FROM sentinel.payments FINAL "
                          f"WHERE id IN ({listing}) FORMAT JSONEachRow")
                 tick = time.monotonic()
@@ -55,6 +73,7 @@ async def benchmark(args):
                     assert pending.pop(ident) == amount, row
                     total += amount
                     visible[ident] = seen_at
+                waiting.extend(ident for ident in chunk if ident in pending)
                 if pending:
                     await asyncio.sleep(.25)
             if pending:
@@ -75,20 +94,28 @@ async def benchmark(args):
                     api_latency_ms=percentiles(writes),
                     visibility_latency_ms=percentiles([(v-sent[k])*1000 for k,v in visible.items()]),
                     clickhouse_query_ms=percentiles(queries),reconciliation_paise=total,
-                    reconciled_unique_ids=len(visible), visibility_poll_seconds=.25)
+                    reconciled_unique_ids=len(visible), visibility_poll_seconds=.25,
+                    offered_duration_seconds=args.count/args.rate,
+                    ingest_elapsed_seconds=ingest_end-start, visibility_elapsed_seconds=finished-start,
+                    postgres_phase_latency_ms={key:percentiles(values) for key,values in timings.items()})
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--count",type=int,default=100)
     parser.add_argument("--rate",type=float,default=100)
+    parser.add_argument("--duration",type=int,help="Scheduled load duration in seconds")
     parser.add_argument("--concurrency",type=int,default=16)
     parser.add_argument("--timeout",type=float,default=180)
     parser.add_argument("--api",default="http://localhost:8000")
     parser.add_argument("--clickhouse",default="http://localhost:8123")
     parser.add_argument("--output",type=Path)
     args = parser.parse_args()
-    if not (0 < args.count <= 5000 and args.rate > 0 and args.concurrency > 0 and args.timeout > 0):
-        parser.error("Use 1–5000 transactions and positive rate, concurrency and timeout")
+    if args.duration is not None:
+        if not 0 < args.duration <= 600:
+            parser.error("Duration must be between 1 and 600 seconds")
+        args.count = int(args.duration*args.rate)
+    if not (0 < args.count <= 100000 and args.rate > 0 and args.concurrency > 0 and args.timeout > 0):
+        parser.error("Use 1–100000 transactions and positive rate, concurrency and timeout")
     report = json.dumps(asyncio.run(benchmark(args)),indent=2)+"\n"
     if args.output:
         args.output.write_text(report)

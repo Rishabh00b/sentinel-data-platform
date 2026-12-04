@@ -50,7 +50,7 @@ def write_samples(destination, values):
     temporary.write_text(content,encoding="ascii")
     temporary.replace(destination)
 
-def committed_batch(destination, batch, started):
+def committed_batch(destination, batch, started, phases=None, batch_id=None):
     row = batch.selectExpr(
         "count_if(invalid_reason IS NOT NULL) AS invalid",
         "count_if(invalid_reason IS NULL) AS valid",
@@ -63,4 +63,8 @@ def committed_batch(destination, batch, started):
     if row.latest is not None:
         values["last_processed_broker_timestamp_seconds"] = row.latest
         values["batch_broker_to_sink_p95_seconds"] = max(0, now-row.oldest)
+    values.update({f"spark_phase_{name}_seconds": value for name,value in (phases or {}).items()})
     write_samples(Path(destination).with_suffix(".batch.prom"),values)
+    if batch_id is not None:
+        with Path(destination).with_suffix(".batches.jsonl").open("a",encoding="ascii") as output:
+            output.write(json.dumps({"batch":batch_id, **values})+"\n")

@@ -110,3 +110,17 @@ class Ingestion(unittest.TestCase):
     def test_device_must_match_payment_account(self):
         self.event["device"]="A999999-D0"
         self.assertEqual(self.post().status_code,422)
+
+    def test_retry_repairs_legacy_sqlite_relationship_and_reports_timings(self):
+        import sqlite3
+        from contextlib import closing
+        first = self.post()
+        self.assertEqual(first.status_code,200)
+        with closing(sqlite3.connect(os.environ["SENTINEL_DB"])) as db, db:
+            db.execute("DELETE FROM payment_entities WHERE transaction_id=?",(self.event["id"],))
+        repeated = self.post()
+        self.assertEqual(repeated.json(),first.json())
+        for metric in ("db_acquire","db_sql","db_commit"):
+            self.assertIn(metric+";dur=",repeated.headers["Server-Timing"])
+        self.assertEqual(self.client.get("/analytics/entities?group=account").json(),
+                         [{"entity":self.event["account"],"payments":1}])

@@ -1,7 +1,9 @@
 # Sentinel
-The hosted integration test follows a generated payment through FastAPI, PostgreSQL, Debezium, Kafka and Spark into Iceberg and ClickHouse. See [the passing run](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47169012209).
+Sentinel is a payment intelligence platform for synthetic INR transactions. It persists payments in PostgreSQL, streams change events to an Iceberg lakehouse, and serves payment, customer, account, merchant and device analytics from ClickHouse. The Streamlit workspace also includes investigation, operations and historical model views.
 
-Sentinel accepts simulated INR payments, persists each payment once, and returns an explainable risk assessment. The historical experiment uses a separate labeled CSV. See reports/history.json for full counts, inferred types and evaluation metrics.
+**Verified release baseline.** Hosted S3 load trials reconciled **11,000 payments and 3,380,190,575 paise** across three workloads. The same run forced a ClickHouse connection failure, recovered from the checkpoint, replayed Kafka and preserved exact logical totals. Recovery took **35 seconds**, including Spark startup. [Hosted S3 validation](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47257103958) · [Exact results](reports/release-validation-ci.json)
+
+**Three-minute hosted result.** The tuned candidate reconciled **21,600 payments**, held **119.93 HTTP payments/s**, and lowered visibility p95 from **19.91 s to 17.72 s**. HTTP p95 increased from **216 ms to 323 ms**. [Full comparison and limits](docs/performance.md)
 
 ## Architecture
 
@@ -20,11 +22,13 @@ flowchart TD
 
 | Capability | Evidence |
 |---|---|
-| Recovery after interrupted serving | [Replay and exact aggregate checks](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47250268537) |
+| S3 recovery after interrupted serving | [Checkpoint, replay and exact aggregate checks](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47257103958) |
 | Local S3-backed Iceberg | [Restart, schema, time travel and compaction run](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47251209149) |
-| Live dashboard and offline evaluation views | [Genuine screenshot artifact](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47253554427/artifacts/15801399457) |
+| Six dashboard pages | [Live browser screenshots](docs/screenshots.md) |
 | 100-payment pipeline smoke benchmark | [Recorded measurements](reports/stream-benchmark-ci.json) |
 | Historical feature comparison | [Chronological model comparison](reports/model_comparison.json) |
+
+![Sentinel payment overview](docs/screenshots/01-overview.png)
 
 ## Run locally
 Use Python 3.12 from the repository root.
@@ -64,7 +68,7 @@ docker compose -f compose.yaml -f compose.stream.yaml exec kafka /opt/kafka/bin/
 The connector uses an initial snapshot followed by pgoutput changes. Connector configuration contains the development database credential within the local broker's configuration topic. Restrict the Compose network and loopback API to your development machine. Single-node Kafka is for development.
 
 ## Payment overview
-Start the API and simulator, install streamlit==1.45.1 and pandas==2.2.3, then run streamlit run sentinel/dashboard.py. The overview shows payment count, INR volume and rule alerts by method. The analytics profile serves these totals from ClickHouse. The light profile reads the operational database.
+Start the API and simulator, install `requirements-dashboard.txt`, then run `streamlit run sentinel/dashboard.py`. The overview shows payment count, INR volume and rule alerts by method. The analytics profile serves these totals from ClickHouse. The light profile reads the operational database.
 
 ## Monitor ingestion
 Set GRAFANA_PASSWORD, then create the state/telemetry directory before running docker compose -f compose.yaml -f compose.monitor.yaml up -d. Open Grafana on localhost:3000 and use Explore with the provisioned Prometheus source. Query sentinel_stored_payments to inspect the database count or up{job="sentinel-api"} for scrape health. Prometheus retains two days of samples subject to a 256 MB size limit.
@@ -93,19 +97,28 @@ Stop the driver with Ctrl+C and restart with the same paths to resume. Use a uni
 ## Local S3 lake profile
 Set distinct local AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY and LAKE_CATALOG_PASSWORD values. Start `docker compose -f compose.lake.yaml up -d` to start SeaweedFS and provision the local `sentinel` bucket at `http://localhost:9000`. Export `ICEBERG_WAREHOUSE=s3://sentinel/warehouse` before starting Spark. The runner selects PostgreSQL JDBC catalog metadata and Iceberg S3FileIO. Use fresh checkpoint and warehouse paths when switching catalog profiles. The lake test in CI includes a restart experiment.
 
-With the analytics overlay enabled, the dashboard's overview reads the ClickHouse payment view. The light profile reads the operational store. An unavailable ClickHouse endpoint returns HTTP 503 until serving recovers.
+With the analytics overlay enabled, the overview reads the ClickHouse payment view and entity rankings query canonical serving rows. Customer and account keys derive from the source account; merchant and device use optional fields on the canonical CDC event. Older canonical rows may lack optional enrichment. Use a new isolated rebuild when historical merchant or device enrichment is required. The light profile reads the operational store. An unavailable ClickHouse endpoint returns HTTP 503 until serving recovers.
 
 The monitoring overlay provisions a Grafana Streaming dashboard. Set `SENTINEL_SPARK_METRICS=$PWD/state/telemetry/spark.prom` in the Spark shell to publish real microbatch progress to Prometheus through the API container. The live panel for Kafka offset lag samples progress at batch boundaries. Use a separate checkpoint with the watermarked event-time query in [the Spark guide](docs/spark.md).
 
 Run `python -m scripts.compare_models /path/to/archive.zip` for Logistic Regression and Random Forest with and without the balance equality feature. The script supports optional XGBoost when installed. The checked-in report records actual held-out scores.
 
 ## Measure the running pipeline
-With the CDC, Spark and ClickHouse services running, execute `python -m scripts.benchmark_stream --count 1000 --rate 100 --output reports/stream-run.json`. To increase the offered rate, repeat with 500 and 1,000 requests per second and record achieved throughput separately. The tool checks each payment ID and amount in ClickHouse and measures HTTP response latency, ClickHouse query time and observed payment visibility. Visibility has a polling interval of 250 ms. Stop each load run before changing thresholds. Use `docker stats --no-stream` and the Spark progress metrics to record resource usage and lag.
+
+Use the [Windows/WSL2 setup and demonstration](docs/windows.md) for a reproducible local deployment. With the pipeline running:
+
+```bash
+python -m scripts.benchmark_stream --duration 180 --rate 120 --concurrency 32 --output state/stream-run.json
+```
+
+The harness reconciles every serving UUID and exact amount and records HTTP and ClickHouse visibility percentiles. Report offered load, achieved HTTP throughput and visibility throughput separately. PostgreSQL timing separates connection acquisition, SQL and commit. Set `SENTINEL_SPARK_METRICS` to persist batch timings and sample Kafka lag, and use Docker samples for CPU and memory. The measurements apply to the environment in which they ran.
 
 ## Project guides
 - [Windows 11 and WSL2 deployment](docs/windows.md)
 - [Data dictionary](docs/data-dictionary.md)
 - [Requirements traceability](docs/traceability.md)
+- [v1.0.0 candidate and resume bullets](docs/release-v1.md)
+- [Performance investigation and sampling methodology](docs/performance.md)
 - [Interview walkthrough and practice](docs/interview.md)
 - [100 project interview questions](docs/interview-questions.md)
 - [GitHub Actions and dashboard screenshot artifacts](https://github.com/Rishabh00b/sentinel-data-platform/actions)

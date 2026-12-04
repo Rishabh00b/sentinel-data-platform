@@ -2,6 +2,7 @@
 import json
 import os
 import sqlite3
+from time import perf_counter
 from pathlib import Path
 from contextlib import closing
 from datetime import timezone, datetime
@@ -10,11 +11,11 @@ from uuid import UUID
 
 import httpx
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Response
 from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
 from sentinel.access import authorize
-from sentinel.analytics import payment_overview
+from sentinel.analytics import DIMENSIONS, payment_overview, entity_overview
 from sentinel.dimensions import DDL, register
 
 app = FastAPI(title="Sentinel", version="0.1.0")
@@ -68,18 +69,34 @@ def decode(row):
     return dict(transaction=json.loads(row["payload"]), assessment=json.loads(row["assessment"]))
 
 @app.post("/transactions", dependencies=[Depends(authorize)])
-def submit(event: Transaction):
+def submit(event: Transaction, response: Response):
     event.occurred_at = event.occurred_at.astimezone(timezone.utc)
     payload = event.model_dump_json(exclude_none=True)
-    with closing(connect()) as db, db:
-        db.execute("""INSERT INTO transactions VALUES (?,?,?,?)
-                   ON CONFLICT(id) DO NOTHING""",
-                   (str(event.id), event.account, payload, json.dumps(assess(event))))
-        row = db.execute("SELECT * FROM transactions WHERE id=?", (str(event.id),)).fetchone()
-        if row["payload"] != payload:
-            raise HTTPException(409, "Transaction ID already has a different payload")
-        register(db, event)
-        return decode(row)
+    key = str(event.id)
+    started = perf_counter()
+    with closing(connect()) as db:
+        connected = perf_counter()
+        with db:
+            row = db.execute("""INSERT INTO transactions VALUES (?,?,?,?)
+                       ON CONFLICT(id) DO NOTHING RETURNING payload, assessment""",
+                       (key, event.account, payload, json.dumps(assess(event)))).fetchone()
+            if row is None:
+                # READ COMMITTED obtains a fresh snapshot after a concurrent insert wins.
+                row = db.execute("SELECT payload, assessment FROM transactions WHERE id=?", (key,)).fetchone()
+                if row["payload"] != payload:
+                    raise HTTPException(409, "Transaction ID already has a different payload")
+                # SQLite workspaces predating the entity tables can refresh
+                # their local relationships when an old payment is resubmitted.
+                if not getattr(db,"supports_dimension_cte",False):
+                    register(db,event)
+            else:
+                register(db,event)
+            prepared = perf_counter()
+        committed = perf_counter()
+    response.headers["Server-Timing"] = ", ".join(
+        f"{name};dur={seconds * 1000:.3f}" for name,seconds in (
+            ("db_acquire", connected-started), ("db_sql", prepared-connected), ("db_commit",committed-prepared)))
+    return decode(row)
 
 @app.get("/transactions/{event_id}", dependencies=[Depends(authorize)])
 def get(event_id: UUID):
@@ -173,8 +190,14 @@ def review_history(event_id: UUID, limit: int = Query(50, ge=1, le=200)):
 
 
 @app.get("/analytics/entities", dependencies=[Depends(authorize)])
-def entity_counts(group: Literal["customer","merchant"] = "merchant", limit: int = Query(20,ge=1,le=100)):
-    dimension = "a.customer_id" if group == "customer" else "p.merchant_id"
+def entity_counts(group: Literal["customer","account","merchant","device"] = "merchant",
+                  limit: int = Query(20,ge=1,le=100)):
+    if os.getenv("SENTINEL_ANALYTICS_URL"):
+        try:
+            return entity_overview(group,limit)
+        except (httpx.HTTPError, ValueError, KeyError) as exc:
+            raise HTTPException(503, "Analytical store unavailable") from exc
+    dimension = DIMENSIONS[group]
     with closing(connect()) as db:
         return [dict(row) for row in db.execute(
             f"""SELECT {dimension} AS entity, count(*) AS payments

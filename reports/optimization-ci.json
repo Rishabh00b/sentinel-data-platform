@@ -1,0 +1,466 @@
+{
+  "scope": "Independent GitHub-hosted S3 runners; same 180-second offered load and 32 clients; resource samples include warm-up and drain",
+  "profiles": {
+    "baseline": {
+      "source_run": 47259328636,
+      "artifact_id": 15804089437,
+      "benchmark": {
+        "payments": 21600,
+        "target_requests_per_second": 120.0,
+        "api_requests_per_second": 119.99728264086842,
+        "pipeline_visible_per_second": 112.69850466263688,
+        "api_latency_ms": {
+          "p50": 8.899,
+          "p95": 215.62,
+          "p99": 445.743
+        },
+        "visibility_latency_ms": {
+          "p50": 14793.023,
+          "p95": 19909.412,
+          "p99": 21312.426
+        },
+        "clickhouse_query_ms": {
+          "p50": 28.479,
+          "p95": 76.951,
+          "p99": 103.314
+        },
+        "reconciliation_paise": 6375408431,
+        "reconciled_unique_ids": 21600,
+        "visibility_poll_seconds": 0.25,
+        "offered_duration_seconds": 180.0,
+        "ingest_elapsed_seconds": 180.00407613099998,
+        "visibility_elapsed_seconds": 191.66181543099998,
+        "postgres_phase_latency_ms": {}
+      },
+      "container_memory_mib": {
+        "connect": {
+          "samples": 19,
+          "median": 404.8,
+          "max": 405.6
+        },
+        "kafka": {
+          "samples": 19,
+          "median": 373.5,
+          "max": 397.7
+        },
+        "api": {
+          "samples": 19,
+          "median": 56.54,
+          "max": 57.39
+        },
+        "db": {
+          "samples": 19,
+          "median": 52.04,
+          "max": 59.95
+        },
+        "lake-catalog": {
+          "samples": 19,
+          "median": 33.89,
+          "max": 35.8
+        },
+        "object-store": {
+          "samples": 19,
+          "median": 194.5,
+          "max": 342.7
+        },
+        "clickhouse": {
+          "samples": 19,
+          "median": 291.9,
+          "max": 339.9
+        }
+      },
+      "container_cpu_percent": {
+        "connect": {
+          "samples": 19,
+          "median": 1.83,
+          "max": 13.85
+        },
+        "kafka": {
+          "samples": 19,
+          "median": 3.9,
+          "max": 8.99
+        },
+        "api": {
+          "samples": 19,
+          "median": 22.7,
+          "max": 25.65
+        },
+        "db": {
+          "samples": 19,
+          "median": 7.68,
+          "max": 14.22
+        },
+        "lake-catalog": {
+          "samples": 19,
+          "median": 0.05,
+          "max": 5.73
+        },
+        "object-store": {
+          "samples": 19,
+          "median": 1.96,
+          "max": 14.31
+        },
+        "clickhouse": {
+          "samples": 19,
+          "median": 7.08,
+          "max": 41.75
+        }
+      },
+      "sampled_spark_and_kafka": {
+        "spark_batch_duration_seconds": {
+          "samples": 16,
+          "median": 10.028,
+          "max": 16.422
+        },
+        "kafka_offsets_behind_at_batch_end": {
+          "samples": 16,
+          "median": 0.0,
+          "max": 0.0
+        },
+        "spark_processed_observations_per_second": {
+          "samples": 16,
+          "median": 126.026,
+          "max": 140.747
+        },
+        "batch_broker_to_sink_p95_seconds": {
+          "samples": 16,
+          "median": 19.715,
+          "max": 36.025
+        }
+      },
+      "phase_seconds_excluding_first_batch": {}
+    },
+    "rejected_candidate": {
+      "source_run": 47259328636,
+      "artifact_id": 15805928374,
+      "benchmark": {
+        "payments": 21600,
+        "target_requests_per_second": 120.0,
+        "api_requests_per_second": 83.8778731176652,
+        "pipeline_visible_per_second": 80.34455668566127,
+        "api_latency_ms": {
+          "p50": 271.798,
+          "p95": 1038.32,
+          "p99": 1609.501
+        },
+        "visibility_latency_ms": {
+          "p50": 17087.385,
+          "p95": 23351.403,
+          "p99": 27422.735
+        },
+        "clickhouse_query_ms": {
+          "p50": 95.973,
+          "p95": 195.054,
+          "p99": 255.674
+        },
+        "reconciliation_paise": 5873335031,
+        "reconciled_unique_ids": 21600,
+        "visibility_poll_seconds": 0.25,
+        "offered_duration_seconds": 180.0,
+        "ingest_elapsed_seconds": 257.517259286,
+        "visibility_elapsed_seconds": 268.842108178,
+        "postgres_phase_latency_ms": {
+          "db_acquire": {
+            "p50": 0.405,
+            "p95": 2.36,
+            "p99": 15.744
+          },
+          "db_sql": {
+            "p50": 1.727,
+            "p95": 5.614,
+            "p99": 12.215
+          },
+          "db_commit": {
+            "p50": 0.634,
+            "p95": 2.838,
+            "p99": 5.576
+          }
+        }
+      },
+      "container_memory_mib": {
+        "connect": {
+          "samples": 26,
+          "median": 409.5,
+          "max": 410.5
+        },
+        "kafka": {
+          "samples": 26,
+          "median": 387.35,
+          "max": 407.3
+        },
+        "api": {
+          "samples": 26,
+          "median": 56.01,
+          "max": 57.17
+        },
+        "lake-catalog": {
+          "samples": 26,
+          "median": 31.365,
+          "max": 32.8
+        },
+        "db": {
+          "samples": 26,
+          "median": 52.085,
+          "max": 67.39
+        },
+        "object-store": {
+          "samples": 26,
+          "median": 226.9,
+          "max": 313.7
+        },
+        "clickhouse": {
+          "samples": 26,
+          "median": 298.55,
+          "max": 373.0
+        }
+      },
+      "container_cpu_percent": {
+        "connect": {
+          "samples": 26,
+          "median": 1.81,
+          "max": 24.61
+        },
+        "kafka": {
+          "samples": 26,
+          "median": 2.74,
+          "max": 9.43
+        },
+        "api": {
+          "samples": 26,
+          "median": 23.955,
+          "max": 29.55
+        },
+        "lake-catalog": {
+          "samples": 26,
+          "median": 0.045,
+          "max": 9.71
+        },
+        "db": {
+          "samples": 26,
+          "median": 8.9,
+          "max": 37.06
+        },
+        "object-store": {
+          "samples": 26,
+          "median": 2.865,
+          "max": 17.92
+        },
+        "clickhouse": {
+          "samples": 26,
+          "median": 7.515,
+          "max": 40.29
+        }
+      },
+      "sampled_spark_and_kafka": {
+        "spark_batch_duration_seconds": {
+          "samples": 22,
+          "median": 10.564,
+          "max": 16.151
+        },
+        "kafka_offsets_behind_at_batch_end": {
+          "samples": 22,
+          "median": 0.0,
+          "max": 0.0
+        },
+        "spark_processed_observations_per_second": {
+          "samples": 22,
+          "median": 93.429,
+          "max": 150.716
+        },
+        "batch_broker_to_sink_p95_seconds": {
+          "samples": 22,
+          "median": 21.001,
+          "max": 42.098
+        }
+      },
+      "phase_seconds_excluding_first_batch": {
+        "iceberg_bronze_seconds": {
+          "samples": 25,
+          "median": 2.164,
+          "max": 3.213
+        },
+        "iceberg_silver_seconds": {
+          "samples": 25,
+          "median": 1.732,
+          "max": 2.526
+        },
+        "iceberg_gold_seconds": {
+          "samples": 25,
+          "median": 4.011,
+          "max": 5.507
+        },
+        "clickhouse_with_fetch_seconds": {
+          "samples": 25,
+          "median": 1.331,
+          "max": 1.808
+        }
+      }
+    },
+    "tuned": {
+      "source_run": 47260519173,
+      "artifact_id": 15807145628,
+      "benchmark": {
+        "payments": 21600,
+        "target_requests_per_second": 120.0,
+        "api_requests_per_second": 119.93332358047098,
+        "pipeline_visible_per_second": 114.87461076517904,
+        "api_latency_ms": {
+          "p50": 8.758,
+          "p95": 322.659,
+          "p99": 672.362
+        },
+        "visibility_latency_ms": {
+          "p50": 12121.671,
+          "p95": 17717.964,
+          "p99": 20762.497
+        },
+        "clickhouse_query_ms": {
+          "p50": 23.243,
+          "p95": 78.001,
+          "p99": 117.104
+        },
+        "reconciliation_paise": 6985958745,
+        "reconciled_unique_ids": 21600,
+        "visibility_poll_seconds": 0.25,
+        "offered_duration_seconds": 180.0,
+        "ingest_elapsed_seconds": 180.10007023199995,
+        "visibility_elapsed_seconds": 188.03110501199995,
+        "postgres_phase_latency_ms": {
+          "db_acquire": {
+            "p50": 0.24,
+            "p95": 1.93,
+            "p99": 89.173
+          },
+          "db_sql": {
+            "p50": 0.765,
+            "p95": 3.736,
+            "p99": 6.871
+          },
+          "db_commit": {
+            "p50": 0.328,
+            "p95": 2.158,
+            "p99": 34.26
+          }
+        }
+      },
+      "container_memory_mib": {
+        "connect": {
+          "samples": 19,
+          "median": 434.4,
+          "max": 440.7
+        },
+        "kafka": {
+          "samples": 19,
+          "median": 373.7,
+          "max": 383.8
+        },
+        "api": {
+          "samples": 19,
+          "median": 56.84,
+          "max": 57.7
+        },
+        "db": {
+          "samples": 19,
+          "median": 52.56,
+          "max": 62.8
+        },
+        "lake-catalog": {
+          "samples": 19,
+          "median": 33.68,
+          "max": 36.06
+        },
+        "object-store": {
+          "samples": 19,
+          "median": 159.3,
+          "max": 324.9
+        },
+        "clickhouse": {
+          "samples": 19,
+          "median": 282.9,
+          "max": 335.7
+        }
+      },
+      "container_cpu_percent": {
+        "connect": {
+          "samples": 19,
+          "median": 2.26,
+          "max": 25.82
+        },
+        "kafka": {
+          "samples": 19,
+          "median": 2.74,
+          "max": 17.44
+        },
+        "api": {
+          "samples": 19,
+          "median": 22.78,
+          "max": 28.09
+        },
+        "db": {
+          "samples": 19,
+          "median": 8.55,
+          "max": 14.57
+        },
+        "lake-catalog": {
+          "samples": 19,
+          "median": 0.43,
+          "max": 5.39
+        },
+        "object-store": {
+          "samples": 19,
+          "median": 2.15,
+          "max": 10.5
+        },
+        "clickhouse": {
+          "samples": 19,
+          "median": 6.92,
+          "max": 15.55
+        }
+      },
+      "sampled_spark_and_kafka": {
+        "spark_batch_duration_seconds": {
+          "samples": 15,
+          "median": 5.969,
+          "max": 11.237
+        },
+        "kafka_offsets_behind_at_batch_end": {
+          "samples": 15,
+          "median": 0.0,
+          "max": 0.0
+        },
+        "spark_processed_observations_per_second": {
+          "samples": 15,
+          "median": 205.907,
+          "max": 246.842
+        },
+        "batch_broker_to_sink_p95_seconds": {
+          "samples": 15,
+          "median": 15.869,
+          "max": 42.044
+        }
+      },
+      "phase_seconds_excluding_first_batch": {
+        "iceberg_bronze_seconds": {
+          "samples": 19,
+          "median": 1.564,
+          "max": 2.165
+        },
+        "iceberg_silver_seconds": {
+          "samples": 19,
+          "median": 1.016,
+          "max": 2.478
+        },
+        "iceberg_gold_seconds": {
+          "samples": 19,
+          "median": 2.745,
+          "max": 4.978
+        },
+        "clickhouse_with_fetch_seconds": {
+          "samples": 19,
+          "median": 0.306,
+          "max": 0.743
+        }
+      }
+    }
+  }
+}
