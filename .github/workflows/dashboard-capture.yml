@@ -35,10 +35,10 @@ jobs:
           git diff --exit-code HEAD...$head --no-patch --quiet -- README.md
           git checkout "$head" -- sentinel/dashboard.py tests/portfolio_screenshots.py tests/dashboard_chart_runtime.py docs/screenshots.md
           cp dashboard-screenshots/*.png docs/screenshots/
-          python -c "from pathlib import Path; p=Path('.github/workflows/ci.yml'); s=p.read_text(); line='      - run: python tests/dashboard_runtime.py'; assert line in s; p.write_text(s.replace(line,line+'\n      - run: python tests/dashboard_chart_runtime.py'))"
+          printf '\nfrom runpy import run_path\nrun_path(str(Path(__file__).with_name("dashboard_chart_runtime.py")))\n' >> tests/dashboard_runtime.py
           echo >> PROJECT_STATE.md
           echo 'Dashboard acceptance on the post-v1.0.0 main branch used 240 simulator payments in the SQLite development profile. All six browser views, account-to-payment navigation, integer ledger count, optional telemetry guidance, and grouped historical chart encoding passed. See docs/screenshots.md. The owner-executed Windows ledger count remains 18,620.' >> PROJECT_STATE.md
-          git add PROJECT_STATE.md .github/workflows/ci.yml docs/screenshots
+          git add PROJECT_STATE.md tests/dashboard_runtime.py docs/screenshots
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -m 'Improve dashboard record navigation and verify six populated views [skip ci]'
