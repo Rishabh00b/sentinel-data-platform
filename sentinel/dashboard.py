@@ -11,8 +11,10 @@ import streamlit as st
 st.set_page_config(page_title="Sentinel | Payment intelligence", layout="wide")
 st.sidebar.title("Sentinel")
 st.sidebar.caption("Payment intelligence workspace")
+if "next_view" in st.session_state:
+    st.session_state.view = st.session_state.pop("next_view")
 page = st.sidebar.radio("View", ["Payment overview","Account activity","Investigate payment",
-                                 "Business analytics","Engineering health","Historical model"])
+                                 "Business analytics","Engineering health","Historical model"], key="view")
 refresh = st.sidebar.toggle("Auto refresh every 5 seconds", value=False)
 st.title(page)
 
@@ -35,7 +37,17 @@ def model_results():
              "False positives":values["false_positives"]}
             for label,models in comparison["models"].items() for model,values in models.items()]
     table = pd.DataFrame(rows)
-    st.bar_chart(table, x="Model", y="Average precision",color="Features")
+    st.vega_lite_chart(table, {
+        "mark": "bar",
+        "encoding": {
+            "x": {"field": "Model", "type": "nominal"},
+            "xOffset": {"field": "Features"},
+            "y": {"field": "Average precision", "type": "quantitative",
+                  "stack": None, "scale": {"domain": [0, 1]}},
+            "color": {"field": "Features", "type": "nominal"},
+            "tooltip": [{"field": key} for key in ("Model", "Features", "Average precision")],
+        },
+    }, width="stretch")
     st.dataframe(table,hide_index=True,column_config={key: st.column_config.NumberColumn(format="%.4f") for key in ("Average precision","Precision","Recall","F1")})
 
 def engineering():
@@ -44,7 +56,7 @@ def engineering():
     measurements = [line.split() for line in text.splitlines() if line.startswith("sentinel_")]
     st.metric("Operational database",health["status"])
     selected = dict(measurements)
-    st.caption("Latest samples from the API and Spark. Unavailable values have yet to be reported.")
+    st.caption("Committed payments come from the operational ledger. Spark reports at the end of a batch.")
     series = {
         "sentinel_stored_payments": "Committed payments",
         "sentinel_kafka_offsets_behind_at_batch_end": "Offsets behind",
@@ -53,7 +65,16 @@ def engineering():
     }
     for col,(key,title) in zip(st.columns(len(series)),series.items()):
         value = selected.get(key)
-        col.metric(title,f"{float(value):,.2f}" if value is not None else "Unavailable")
+        if value is None:
+            col.metric(title, "No sample")
+        elif key in {"sentinel_stored_payments", "sentinel_kafka_offsets_behind_at_batch_end"}:
+            col.metric(title, f"{int(value):,}")
+        else:
+            col.metric(title, f"{float(value):,.2f}")
+    if any(key not in selected for key in list(series)[1:]):
+        st.info("To see Spark samples, start the streaming job and submit a synthetic payment. "
+                "After a batch completes, check that the API can read the shared telemetry directory "
+                "and refresh this page.")
 
 def overview():
     st.caption("Served payment volume and rule alerts by method.")
@@ -77,34 +98,79 @@ def overview():
     st.bar_chart(frame["INR"],color="#50dfbf")
     st.dataframe(frame,column_config={"INR":st.column_config.NumberColumn("Value in INR",format="₹%.2f")})
 
+def account_picker(key):
+    accounts = [row["entity"] for row in request("/analytics/entities", {"group": "account", "limit": 100})]
+    preferred = st.session_state.pop("open_account", None)
+    if preferred and preferred not in accounts:
+        accounts.insert(0, preferred)
+    if preferred:
+        st.session_state[key] = preferred
+    return st.selectbox("Account", accounts, key=key, accept_new_options=True,
+                        help="Choose one of the 100 most active accounts or enter an account ID.")
+
+
+def ledger_rows(account):
+    if not account:
+        st.info("Generate synthetic payments to populate the account list, or enter a known account ID.")
+        return []
+    rows = request("/transactions", {"account": account, "limit": 100})
+    if not rows:
+        st.info("No ledger payments found for this account. Choose another account or check the ID.")
+    return sorted(rows, key=lambda row: pd.Timestamp(row["transaction"]["occurred_at"]), reverse=True)
+
+
+def navigate(view, account, payment=None):
+    st.session_state.next_view = view
+    st.session_state.open_account = account
+    if payment:
+        st.session_state.open_payment = payment
+    st.rerun()
+
+
 def account_activity():
-    st.caption("Inspect recent transactions in the operational payment ledger.")
-    account = st.text_input("Synthetic account ID",placeholder="A42").strip()
-    if account:
-        rows = request("/transactions",{"account":account,"limit":100})
-        if rows:
-            frame = pd.json_normalize(rows)
-            frame["transaction.occurred_at"] = pd.to_datetime(frame["transaction.occurred_at"],utc=True)
-            visible = frame.rename(columns={
-                "transaction.id":"Payment ID","transaction.method":"Method",
-                "transaction.occurred_at":"Event time (UTC)","assessment.score":"Risk score",
-                "transaction.amount_paise":"Paise"})
-            st.dataframe(visible.sort_values("Event time (UTC)",ascending=False)[
-                ["Payment ID","Event time (UTC)","Method","Paise","Risk score"]],hide_index=True)
-        else:
-            st.info("No payments for this account.")
+    st.caption("Browse up to 100 ledger records for an account, ordered within the selection by event time.")
+    account = account_picker("activity_account")
+    rows = ledger_rows(account)
+    if not rows:
+        return
+    frame = pd.DataFrame([{"Payment ID": e["id"], "Event time": e["occurred_at"],
+                           "Method": e["method"], "INR": e["amount_paise"] / 100,
+                           "Risk score": row["assessment"]["score"]}
+                          for row in rows for e in [row["transaction"]]])
+    st.dataframe(frame, hide_index=True, column_config={
+        "INR": st.column_config.NumberColumn(format="₹%.2f")})
+    payment = st.selectbox("Payment to investigate", frame["Payment ID"])
+    if st.button("Investigate selected payment"):
+        navigate("Investigate payment", account, payment)
+
 
 def investigate():
-    st.caption("Look up the original payment, scoring reasons and review decisions.")
-    value = st.text_input("Payment UUID").strip()
+    st.caption("Select a ledger payment to inspect its rule assessment and review history.")
+    account = account_picker("investigation_account")
+    ids = [row["transaction"]["id"] for row in ledger_rows(account)]
+    preferred = st.session_state.pop("open_payment", None)
+    if preferred:
+        if preferred not in ids:
+            ids.insert(0, preferred)
+        st.session_state.investigation_id = preferred
+    value = st.selectbox("Payment UUID", ids, accept_new_options=True, key="investigation_id",
+                         help="Choose a payment for the selected account or paste any payment UUID.")
     if not value:
         return
     try:
-        route = "/transactions/"+str(UUID(value))
+        route = "/transactions/" + str(UUID(value.strip()))
     except ValueError:
         st.error("Enter a valid payment UUID.")
         return
-    rows = request(route)
+    try:
+        rows = request(route)
+    except httpx.HTTPStatusError as error:
+        if error.response.status_code != 404:
+            raise
+        st.info("No payment has this UUID. Check the ID or select a payment from the ledger.")
+        return
+    if st.button("View account activity"):
+        navigate("Account activity", rows["transaction"]["account"])
     st.metric("Rule score",rows["assessment"]["score"],border=True)
     event = rows["transaction"]
     a,b = st.columns(2)
