@@ -37,6 +37,7 @@ jobs:
       - run: docker compose up -d --build
       - run: curl --retry 150 --retry-all-errors --retry-delay 2 -f http://localhost:8083/connectors
       - run: curl --retry 30 --retry-all-errors --retry-delay 2 -f http://localhost:8000/health
+      - run: docker compose exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic sentinel.public.transactions --partitions 3 --replication-factor 1
       - run: python scripts/register_cdc.py
       - run: python -m sentinel.simulate --count 1 --start 2026-01-01T00:00:00+00:00
       - run: |
@@ -48,21 +49,14 @@ jobs:
           distribution: temurin
           java-version: '17'
       - run: python -m pip install pyspark==3.5.6
-      - name: Process captured payment and verify analytical sinks
+      - name: Force a sink failure, recover and reconcile a full replay
         env:
           KAFKA_BOOTSTRAP: localhost:19092
           SPARK_CHECKPOINT: file:///tmp/capture-checkpoint
+          ICEBERG_WAREHOUSE: file:///tmp/capture-warehouse
           SPARK_AVAILABLE_NOW: '1'
           CLICKHOUSE_URL: http://localhost:8123
-        run: |
-          spark-submit --master 'local[2]' --driver-memory 1g --py-files streaming/serving.py \
-            --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.6,org.apache.iceberg:iceberg-spark-runtime-3.5_2.12:1.9.2 \
-            --conf spark.sql.shuffle.partitions=2 \
-            --conf spark.sql.extensions=org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions \
-            --conf spark.sql.catalog.lake=org.apache.iceberg.spark.SparkCatalog \
-            --conf spark.sql.catalog.lake.type=hadoop \
-            --conf spark.sql.catalog.lake.warehouse=file:///tmp/capture-warehouse streaming/process.py
-          curl -fsS -u "sentinel:$CLICKHOUSE_PASSWORD" --data-binary 'SELECT sum(payments) FROM sentinel.payment_overview' http://localhost:8123 | grep -x 1
+        run: bash tests/stream_recovery.sh
       - if: failure()
         run: docker compose logs --tail=100 kafka connect
       - if: always()

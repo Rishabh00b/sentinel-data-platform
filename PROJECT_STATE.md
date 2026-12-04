@@ -22,3 +22,6 @@ Follow README.md for service startup. Run python -m unittest discover -s tests -
 
 ## Resolved integration errors
 Kafka initially lacked write access to the data volume. A one-shot initializer fixes ownership. A narrowed plugin-discovery path hid the PostgreSQL connector and was removed. The first Spark streaming merge referenced a session-scoped view through the driver session; it now executes in the microbatch session.
+
+## Streaming reliability increment
+The capture job now exercises three Kafka partitions, an explicit cross-partition replay, malformed input, and restart after forcing the ClickHouse endpoint offline. It compares exact integer paise and logical counts to PostgreSQL and verifies unique offsets in Iceberg. Local application tests pass. Check the capture job for runtime evidence.
