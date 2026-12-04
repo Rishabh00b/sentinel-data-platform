@@ -180,15 +180,20 @@ jobs:
       - run: python -m scripts.docker_metrics --once
       - name: Check real payment and container metrics in Prometheus
         run: |
+          curl -fsS http://localhost:8000/metrics | grep -c '^sentinel_container_memory_bytes'
+          count() {
+            curl -fsSG http://localhost:9090/api/v1/query --data-urlencode 'query=sentinel_stored_payments' |
+              jq -e '.data.result[0].value[1] == "1"'
+          }
+          memory() {
+            curl -fsSG http://localhost:9090/api/v1/query --data-urlencode 'query=sentinel_container_memory_bytes' |
+              jq -e '.data.result | length >= 4'
+          }
           for i in $(seq 1 25); do
-            if curl -fsSG http://localhost:9090/api/v1/query --data-urlencode 'query=sentinel_stored_payments' |
-              jq -e '.data.result[0].value[1] == "1"' >/dev/null; then break; fi
+            if count && memory; then exit 0; fi
             sleep 2
           done
-          curl -fsSG http://localhost:9090/api/v1/query --data-urlencode 'query=sentinel_stored_payments' |
-            jq -e '.data.result[0].value[1] == "1"'
-          curl -fsSG http://localhost:9090/api/v1/query --data-urlencode 'query=sentinel_container_memory_bytes' |
-            jq -e '.data.result | length >= 4'
+          exit 1
       - name: Verify provisioned Grafana dashboard
         run: |
           curl --retry 20 --retry-all-errors --retry-delay 2 -fsS -u "admin:$GRAFANA_PASSWORD"             http://localhost:3000/api/dashboards/uid/sentinel-stream |

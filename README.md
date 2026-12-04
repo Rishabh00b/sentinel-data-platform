@@ -114,3 +114,4 @@ To graph actual container CPU and memory, run `python -m scripts.docker_metrics`
 - [Architecture decisions and trade-offs](docs/decisions.md)
 
 For the CPU XGBoost comparison in WSL2, install `requirements-xgboost-linux.txt` and rerun the model comparison with `--xgboost`. The checked-in comparison uses identical time intervals for all three classifiers. With balance equality removed, average precision was 0.5786 for Logistic Regression, 0.8761 for Random Forest and 0.9520 for XGBoost.
+- [API reference and sample payment](docs/api.md)
