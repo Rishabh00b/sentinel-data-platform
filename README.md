@@ -112,3 +112,5 @@ With the CDC, Spark and ClickHouse services running, execute `python -m scripts.
 
 To graph actual container CPU and memory, run `python -m scripts.docker_metrics` from a shell using the same COMPOSE_FILE setting. It samples only containers in that Compose project. The monitoring overlay mounts the resulting metrics file read-only. The optional sampler requires access to Docker from the shell.
 - [Architecture decisions and trade-offs](docs/decisions.md)
+
+For the CPU XGBoost comparison in WSL2, install `requirements-xgboost-linux.txt` and rerun the model comparison with `--xgboost`. The checked-in comparison uses identical time intervals for all three classifiers. With balance equality removed, average precision was 0.5786 for Logistic Regression, 0.8761 for Random Forest and 0.9520 for XGBoost.
