@@ -1,7 +1,7 @@
 name: Sentinel CI
 on:
   push:
-    branches-ignore: [validation/s3-release, validation/populated-migration, validation/optimization, validation/portfolio, validation/dependency-audit, validation/portfolio-patched]
+    branches-ignore: [validation/s3-release, validation/populated-migration, validation/optimization, validation/portfolio, validation/dependency-audit, validation/portfolio-patched, validation/optimization-tuned]
   pull_request:
 jobs:
   verify:

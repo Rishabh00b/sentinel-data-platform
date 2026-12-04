@@ -2,7 +2,7 @@ name: Sentinel portfolio verification
 on:
   workflow_dispatch:
   push:
-    branches: [validation/portfolio, validation/dependency-audit, validation/portfolio-patched]
+    branches: [validation/portfolio, validation/dependency-audit, validation/portfolio-patched, validation/optimization-tuned]
 permissions:
   contents: read
 jobs:

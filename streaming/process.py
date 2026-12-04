@@ -65,16 +65,22 @@ def run():
                 (invalid.write.format("kafka").option("kafka.bootstrap.servers",os.environ["KAFKA_BOOTSTRAP"])
                  .option("topic","sentinel.invalid").save())
             canonical = publish(batch, phases)
-            endpoint = os.getenv("CLICKHOUSE_URL")
-            if endpoint:
-                from serving import ensure_columns, send
-                password = os.environ["CLICKHOUSE_PASSWORD"]
-                send_started = time.monotonic()
-                if not serving_ready:
-                    ensure_columns(endpoint,password)
-                    serving_ready = True
-                send(canonical.toLocalIterator(),endpoint,password)
-                phases["clickhouse_with_fetch"] = time.monotonic()-send_started
+            try:
+                endpoint = os.getenv("CLICKHOUSE_URL")
+                if endpoint:
+                    from serving import ensure_columns, send
+                    password = os.environ["CLICKHOUSE_PASSWORD"]
+                    send_started = time.monotonic()
+                    if not serving_ready:
+                        ensure_columns(endpoint,password)
+                        serving_ready = True
+                    rows = canonical.selectExpr(
+                        "id","account","method","amount_paise","CAST(event_time AS STRING) AS event_time",
+                        "score","customer_id","merchant_id","device_id")
+                    send(rows.toLocalIterator(),endpoint,password)
+                    phases["clickhouse_with_fetch"] = time.monotonic()-send_started
+            finally:
+                canonical.unpersist()
             if metrics_path:
                 from telemetry import committed_batch
                 committed_batch(metrics_path,batch,started,phases,batch_id)
@@ -86,7 +92,7 @@ def run():
     if os.getenv("SPARK_AVAILABLE_NOW") == "1":
         writer = writer.trigger(availableNow=True)
     else:
-        writer = writer.trigger(processingTime=os.getenv("SPARK_TRIGGER_INTERVAL","3 seconds"))
+        writer = writer.trigger(processingTime=os.getenv("SPARK_TRIGGER_INTERVAL","10 seconds"))
     writer.start().awaitTermination()
 
 if __name__ == "__main__":

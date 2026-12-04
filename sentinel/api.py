@@ -85,8 +85,12 @@ def submit(event: Transaction, response: Response):
                 row = db.execute("SELECT payload, assessment FROM transactions WHERE id=?", (key,)).fetchone()
                 if row["payload"] != payload:
                     raise HTTPException(409, "Transaction ID already has a different payload")
+                # SQLite workspaces predating the entity tables can refresh
+                # their local relationships when an old payment is resubmitted.
+                if not getattr(db,"supports_dimension_cte",False):
+                    register(db,event)
             else:
-                register(db, event)
+                register(db,event)
             prepared = perf_counter()
         committed = perf_counter()
     response.headers["Server-Timing"] = ", ".join(

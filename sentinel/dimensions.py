@@ -46,5 +46,5 @@ def register(db, event):
         db.execute("INSERT INTO merchants VALUES (?,?) ON CONFLICT(id) DO NOTHING",(merchant,category))
     if event.device:
         db.execute("INSERT INTO devices VALUES (?,?) ON CONFLICT(id) DO NOTHING",(event.device,event.account))
-    db.execute("INSERT INTO payment_entities VALUES (?,?,?,?)",
+    db.execute("INSERT INTO payment_entities VALUES (?,?,?,?) ON CONFLICT(transaction_id) DO NOTHING",
                (str(event.id),event.account,merchant,event.device))

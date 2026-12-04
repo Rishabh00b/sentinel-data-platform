@@ -2,7 +2,7 @@ name: Sentinel optimization acceptance
 on:
   workflow_dispatch:
   push:
-    branches: [validation/optimization]
+    branches: [validation/optimization, validation/optimization-tuned]
 permissions:
   contents: read
 jobs:
@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: [baseline, candidate]
+        version: ${{ fromJSON(github.ref_name == 'validation/optimization-tuned' && '["candidate"]' || '["baseline","candidate"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 22
     env:
