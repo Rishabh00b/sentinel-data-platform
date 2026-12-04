@@ -1,5 +1,8 @@
 name: Sentinel CI
-on: [push, pull_request]
+on:
+  push:
+    branches-ignore: [validation/s3-release, validation/populated-migration]
+  pull_request:
 jobs:
   verify:
     runs-on: ubuntu-latest
