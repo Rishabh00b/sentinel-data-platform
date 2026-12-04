@@ -12,3 +12,5 @@
 | 9 Deployment | Compose overlays and Windows hardware check | Host measurements and complete WSL2 run pending. |
 | 10 Portfolio | README, architecture, validation, changelog | Screenshots and history-wide release scan pending. |
 | 11 Interview | Initial walkthrough and verified résumé bullets | Expanded project guide pending. |
+
+The lakehouse increment adds durable Silver and Gold tables and a local S3/JDBC profile. The lake job verifies behavior across service restarts. The capture job checks logical payment and money totals in all sinks. Watermarked operational windows remain separate work from the exact financial aggregates.

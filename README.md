@@ -55,3 +55,17 @@ Use the interactive API docs to POST a decision and note to /transactions/{event
 
 ## Optional historical training container
 Set SENTINEL_DATASET to the absolute archive.zip path. Run docker compose -f compose.history.yaml --profile ml run --rm history. It mounts the dataset read-only and writes reports in the repository. Run this profile separately from the streaming services to limit memory contention.
+
+## Process continuously on WSL2
+Install Java 17 and `pyspark==3.5.6` where the Spark driver runs. Start the CDC services and registry as above. Start ClickHouse with `docker compose -f compose.yaml -f compose.analytics.yaml up -d clickhouse` after setting its password. Use persistent paths for the Spark checkpoint and warehouse.
+```sh
+export KAFKA_BOOTSTRAP=localhost:19092
+export SPARK_CHECKPOINT="file://$PWD/state/capture-checkpoint"
+export ICEBERG_WAREHOUSE="file://$PWD/state/warehouse"
+export CLICKHOUSE_URL=http://localhost:8123
+bash scripts/stream-local.sh
+```
+Stop the driver with Ctrl+C and restart with the same paths to resume. Use a unique checkpoint per source deployment. Set SPARK_AVAILABLE_NOW=1 for a bounded replay or catch-up. Keep the driver offline while replaying into the same development sinks.
+
+## Local S3 lake profile
+Set distinct local AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY and LAKE_CATALOG_PASSWORD values. Start `docker compose -f compose.lake.yaml up -d` and create the local `sentinel` bucket with an S3 client pointed at `http://localhost:9000`. Export `ICEBERG_WAREHOUSE=s3://sentinel/warehouse` before starting Spark. The runner selects PostgreSQL JDBC catalog metadata and Iceberg S3FileIO. Use fresh checkpoint and warehouse paths when switching catalog profiles. The lake test in CI includes the exact bucket creation command and a restart experiment.

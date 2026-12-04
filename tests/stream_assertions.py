@@ -27,4 +27,7 @@ print(json.dumps({"raw": rows, "logical": logical}))
 assert rows["raw_count"] == rows["unique_offsets"] == 3, rows
 assert rows["partitions"] >= 2 and rows["invalid_count"] == 1, rows
 assert logical == {"payments": 1, "paise": int(sys.argv[1]), "conflicts": 0}, logical
+expected = int(sys.argv[1])
+assert spark.sql("SELECT count(*), sum(amount_paise) FROM lake.sentinel.silver_payments").first() == (1, expected)
+assert spark.sql("SELECT sum(payments), sum(paise) FROM lake.sentinel.gold_payment_windows").first() == (1, expected)
 spark.stop()

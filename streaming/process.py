@@ -1,6 +1,7 @@
 """Spark 3.5 CDC consumer. Raw, invalid, and deduplicated records share one Iceberg log."""
 import os
 from pyspark.sql import SparkSession, functions as F
+from lake_tables import initialize, publish
 
 def run():
     spark = SparkSession.builder.appName("SentinelCapture").getOrCreate()
@@ -11,6 +12,7 @@ def run():
         raw STRING, id STRING, account STRING, method STRING, amount_paise BIGINT,
         event_time TIMESTAMP, score INT, invalid_reason STRING)
         USING iceberg PARTITIONED BY (days(broker_time))""")
+    initialize(spark)
     kafka = (spark.readStream.format("kafka")
              .option("kafka.bootstrap.servers", os.environ["KAFKA_BOOTSTRAP"])
              .option("subscribe","sentinel.public.transactions")
@@ -40,12 +42,10 @@ def run():
         if not invalid.isEmpty():
             (invalid.write.format("kafka").option("kafka.bootstrap.servers",os.environ["KAFKA_BOOTSTRAP"])
              .option("topic","sentinel.invalid").save())
+        canonical = publish(batch)
         if os.getenv("CLICKHOUSE_URL"):
             from serving import send
-            valid = batch.where("invalid_reason IS NULL").selectExpr(
-                "id", "account", "method", "amount_paise",
-                "CAST(event_time AS STRING) AS event_time", "score")
-            send(valid.toLocalIterator(), os.environ["CLICKHOUSE_URL"], os.environ["CLICKHOUSE_PASSWORD"])
+            send(canonical.toLocalIterator(), os.environ["CLICKHOUSE_URL"], os.environ["CLICKHOUSE_PASSWORD"])
 
 
     writer = (checked.writeStream.foreachBatch(persist)

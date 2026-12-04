@@ -25,3 +25,6 @@ Kafka initially lacked write access to the data volume. A one-shot initializer f
 
 ## Streaming reliability increment
 The capture job now exercises three Kafka partitions, an explicit cross-partition replay, malformed input, and restart after forcing the ClickHouse endpoint offline. It compares exact integer paise and logical counts to PostgreSQL and verifies unique offsets in Iceberg. Local application tests pass. Check the capture job for runtime evidence.
+
+## Lakehouse increment
+Added a separate local MinIO/PostgreSQL JDBC Iceberg profile, plus persistent canonical payment and five-minute aggregate tables. ClickHouse receives stored canonical records, including on replay. Older arrivals update the affected financial buckets. Targeted CI validates exact totals in all three tables, S3 Parquet files, schema evolution, snapshot reads, compaction and retention across a service restart. Confirm results in GitHub Actions.

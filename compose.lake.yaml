@@ -1,0 +1,27 @@
+services:
+  lake-catalog:
+    image: postgres:16.9
+    mem_limit: 384m
+    environment:
+      POSTGRES_USER: lake
+      POSTGRES_DB: lake
+      POSTGRES_PASSWORD: ${LAKE_CATALOG_PASSWORD:?Set LAKE_CATALOG_PASSWORD}
+    ports: ["127.0.0.1:15432:5432"]
+    volumes: [lake_catalog:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD","pg_isready","-U","lake"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+  object-store:
+    image: quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z
+    command: ["server","/data"]
+    mem_limit: 768m
+    environment:
+      MINIO_ROOT_USER: ${AWS_ACCESS_KEY_ID:?Set AWS_ACCESS_KEY_ID}
+      MINIO_ROOT_PASSWORD: ${AWS_SECRET_ACCESS_KEY:?Set AWS_SECRET_ACCESS_KEY}
+    ports: ["127.0.0.1:9000:9000"]
+    volumes: [lake_objects:/data]
+volumes:
+  lake_catalog:
+  lake_objects:

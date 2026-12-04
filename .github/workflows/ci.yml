@@ -81,3 +81,36 @@ jobs:
             --conf spark.sql.catalog.lake=org.apache.iceberg.spark.SparkCatalog \
             --conf spark.sql.catalog.lake.type=hadoop \
             --conf spark.sql.catalog.lake.warehouse=file:///tmp/sentinel-warehouse tests/spark_runtime.py
+  lake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COMPOSE_FILE: compose.lake.yaml
+      LAKE_CATALOG_PASSWORD: ephemeral_ci_catalog
+      AWS_ACCESS_KEY_ID: sentinel-ci
+      AWS_SECRET_ACCESS_KEY: ephemeral_ci_object_store
+      AWS_DEFAULT_REGION: us-east-1
+      SPARK_CHECKPOINT: file:///tmp/lake-checkpoint
+      ICEBERG_WAREHOUSE: s3://sentinel/warehouse
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: temurin
+      - run: pip install pyspark==3.5.6 boto3==1.38.23
+      - run: docker compose up -d
+      - run: curl --retry 30 --retry-all-errors --retry-delay 2 -fsS http://localhost:9000/minio/health/live
+      - run: python -c "import boto3; boto3.client('s3',endpoint_url='http://localhost:9000').create_bucket(Bucket='sentinel')"
+      - run: bash scripts/stream-local.sh tests/lake_runtime.py seed
+      - run: docker compose restart
+      - run: curl --retry 30 --retry-all-errors --retry-delay 2 -fsS http://localhost:9000/minio/health/live
+      - run: docker compose exec -T lake-catalog sh -ec 'until pg_isready -U lake; do sleep 1; done'
+      - run: bash scripts/stream-local.sh tests/lake_runtime.py verify
+      - if: failure()
+        run: docker compose logs --tail=100
+      - if: always()
+        run: docker compose down -v

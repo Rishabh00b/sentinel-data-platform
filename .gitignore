@@ -6,3 +6,4 @@ __pycache__/
 *.csv
 *.zip
 .pytest_cache/
+state/
