@@ -2,7 +2,7 @@ name: Sentinel portfolio verification
 on:
   workflow_dispatch:
   push:
-    branches: [validation/portfolio, validation/dependency-audit]
+    branches: [validation/portfolio, validation/dependency-audit, validation/portfolio-patched]
 permissions:
   contents: read
 jobs:
@@ -23,7 +23,7 @@ jobs:
       SPARK_CHECKPOINT: file:///tmp/portfolio-checkpoint
       CLICKHOUSE_URL: http://localhost:8123
       PROFILE_OUTPUT: state/telemetry
-      PROFILE_RECOVERY: '1'
+      PROFILE_RECOVERY: ${{ github.ref_name == 'validation/portfolio-patched' && '0' || '1' }}
       PROFILE_WARMUP_ONLY: '1'
     steps:
       - uses: actions/checkout@v4
