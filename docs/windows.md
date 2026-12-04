@@ -92,3 +92,25 @@ docker stats --no-stream
 ```
 
 If the full profile does not fit available Docker memory, omit the lake and monitoring overlays, set `ICEBERG_WAREHOUSE="file://$PWD/state/windows-fs-warehouse"` and use a separate checkpoint. Stop Spark with Ctrl+C, then run `docker compose down` from a shell with the same COMPOSE_FILE to retain volumes and local evidence.
+
+## Profile used for Windows acceptance
+
+The measured run used the base, stream and analytics overlays, with filesystem-backed Iceberg. In WSL, from an activated virtual environment at the repository root, load your local credentials and choose the measured profile:
+
+```bash
+set -a; source .env; set +a
+export COMPOSE_FILE=compose.yaml:compose.stream.yaml:compose.analytics.yaml
+mkdir -p state
+export ICEBERG_WAREHOUSE="file://$PWD/state/windows-fs-warehouse"
+export SPARK_CHECKPOINT="file://$PWD/state/windows-demo-checkpoint"
+export KAFKA_BOOTSTRAP=localhost:19092
+export CLICKHOUSE_URL=http://localhost:8123
+```
+
+Continue with Compose, connector registration and Spark as above. Use a fresh checkpoint for a new warehouse or broker. The optional S3 and monitoring overlays have hosted evidence. The [Windows report](../reports/windows-environment.json) covers the filesystem profile.
+
+## Troubleshooting from the Windows run
+
+- **WSL or Docker Desktop becomes unresponsive.** Stop the workload and save terminal output if possible. From Windows PowerShell, use `wsl --status` and `wsl -l -v`. If a reset is needed, close work in other WSL distributions first, then run `wsl --shutdown` and reopen Docker Desktop and Ubuntu. This stops all WSL distributions. Keep volumes and checkpoints intact. After Docker responds, check `docker compose ps`, the API health route and Debezium connector/task status before resuming Spark.
+- **Memory pressure or unexpected exits.** Check `free -h`, `df -h .` and `docker stats --no-stream` in WSL. Keep Windows virtual memory configured to be managed by Windows, ensure the Windows drive has free space, and avoid combining optional overlays when memory is tight. Docker-reported allocation, WSL memory and Windows physical RAM describe different limits. A single post-run reading does not measure peak usage.
+- **Intermittent registry pulls.** Confirm Docker Desktop is running and retry the failed image pull or run `docker compose pull --ignore-buildable` before `docker compose up -d --build`. Check `docker compose logs --tail=100 kafka connect db clickhouse` after services start. If network access is managed, use the supported registry proxy or retry on a permitted connection. These steps do not require changing DNS.
