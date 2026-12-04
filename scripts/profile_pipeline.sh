@@ -34,5 +34,6 @@ sampler=$!
 trap 'kill "$stream" "$sampler" 2>/dev/null || true; tail -n 35 /tmp/profile-spark.log' EXIT
 
 python -m scripts.benchmark_stream --count 25 --rate 25 --output "$out/warmup.json"
+if [[ "${PROFILE_WARMUP_ONLY:-0}" == 1 ]]; then exit 0; fi
 python -m scripts.benchmark_stream --duration "${PROFILE_DURATION:-180}" --rate "${PROFILE_RATE:-120}" \
     --concurrency 32 --output "$out/sustained.json"

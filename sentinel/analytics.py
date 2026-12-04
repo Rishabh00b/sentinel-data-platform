@@ -25,7 +25,7 @@ DIMENSIONS = {
 }
 
 def entity_overview(group, limit):
-    dimension = {"customer":"customer_id","account":"account",
+    dimension = {"customer":"coalesce(customer_id, concat('C',toString(intDiv(toUInt64(substring(account,2)),2))))","account":"account",
                  "merchant":"merchant_id","device":"device_id"}[group]
     with httpx.Client(timeout=5,trust_env=False) as client:
         response = client.post(
