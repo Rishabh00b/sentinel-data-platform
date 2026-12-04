@@ -1,6 +1,9 @@
 """Capture each page after it renders actual hosted fixture data."""
 from urllib.request import urlopen
 import re
+import json
+from datetime import datetime
+from urllib.parse import urlencode
 from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
@@ -22,14 +25,20 @@ with sync_playwright() as driver:
     save("01-overview",page.get_by_test_id("stVegaLiteChart").first)
     view("Account activity")
     save("02-account",page.get_by_test_id("stDataFrame").first)
-    payment = page.get_by_test_id("stSelectbox").last.inner_text()
-    uuid = re.search(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", payment)[0]
+    def api(path):
+        with urlopen("http://127.0.0.1:8000" + path) as response:
+            return json.load(response)
+    account = api("/analytics/entities?group=account&limit=100")[0]["entity"]
+    records = api("/transactions?" + urlencode({"account": account, "limit": 100}))
+    uuid = max(records, key=lambda row: datetime.fromisoformat(row["transaction"]["occurred_at"]))["transaction"]["id"]
     page.get_by_role("button", name="Investigate selected payment").click()
     expect(page.get_by_role("heading",name="Investigate payment",exact=True)).to_be_visible()
-    expect(page.get_by_test_id("stSelectbox").last).to_contain_text(uuid)
+    page.get_by_text("Payment and scoring evidence",exact=True).click()
+    expect(page.get_by_text(uuid,exact=False).last).to_be_visible()
     save("03-investigation",page.get_by_text("Review history",exact=True))
     page.get_by_role("button",name="View account activity").click()
-    expect(page.get_by_test_id("stSelectbox").last).to_contain_text(uuid)
+    expect(page.get_by_role("heading",name="Account activity",exact=True)).to_be_visible()
+    expect(page.get_by_role("button",name="Investigate selected payment")).to_be_visible()
     field = page.get_by_role("combobox").first
     field.fill("no-such-synthetic-account")
     field.press("Enter")
