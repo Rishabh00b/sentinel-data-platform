@@ -1,4 +1,8 @@
 services:
+  api:
+    environment:
+      SENTINEL_ANALYTICS_URL: http://clickhouse:8123
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?Set CLICKHOUSE_PASSWORD}
   clickhouse:
     image: clickhouse/clickhouse-server:25.3.3.42
     mem_limit: 1536m

@@ -14,7 +14,7 @@ services:
       timeout: 2s
       retries: 20
   object-store:
-    image: quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z
+    image: docker.io/minio/minio:RELEASE.2025-04-22T22-12-26Z
     command: ["server","/data"]
     mem_limit: 768m
     environment:

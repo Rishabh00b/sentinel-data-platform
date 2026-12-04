@@ -28,3 +28,5 @@ The capture job now exercises three Kafka partitions, an explicit cross-partitio
 
 ## Lakehouse increment
 Added a separate local MinIO/PostgreSQL JDBC Iceberg profile, plus persistent canonical payment and five-minute aggregate tables. ClickHouse receives stored canonical records, including on replay. Older arrivals update the affected financial buckets. Targeted CI validates exact totals in all three tables, S3 Parquet files, schema evolution, snapshot reads, compaction and retention across a service restart. Confirm results in GitHub Actions.
+
+ClickHouse now supplies the API overview whenever the analytics overlay is used. Twelve local application tests passed. Added Spark progress metrics and Grafana provisioning, plus a separate watermarked transport window query. Runtime checks remain pending for the telemetry overlay and window query. The full archive comparison measured Random Forest average precision at 0.876094 without balance equality and logistic regression at 0.578592. XGBoost remains optional and has not been measured here.

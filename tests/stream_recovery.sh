@@ -27,5 +27,9 @@ test "$(clickhouse 'SELECT sum(payments), sum(paise) FROM sentinel.payment_overv
 SPARK_CHECKPOINT="${SPARK_CHECKPOINT}-replay" bash scripts/stream-local.sh
 bash scripts/stream-local.sh tests/stream_assertions.py "$expected"
 test "$(clickhouse 'SELECT sum(payments), sum(paise) FROM sentinel.payment_overview')" = "$(printf '1\t%s' "$expected")"
+curl -fsS http://localhost:8000/analytics/overview |
+  jq -e --argjson expected "$expected" 'map(.payments) | add == 1' >/dev/null
+curl -fsS http://localhost:8000/analytics/overview |
+  jq -e --argjson expected "$expected" 'map(.paise) | add == $expected' >/dev/null
 kafka console-consumer --bootstrap-server kafka:9092 --topic sentinel.invalid --from-beginning \
   --max-messages 1 --timeout-ms 30000 | jq -e '.invalid_reason == "unsupported_envelope"'

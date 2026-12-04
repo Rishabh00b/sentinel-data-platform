@@ -73,3 +73,25 @@ class Ingestion(unittest.TestCase):
         entry["decision"]="dismissed"
         self.assertEqual(self.client.post(route,json=entry).status_code,409)
         self.assertEqual(self.client.get(route).json(),[result.json()])
+
+    def test_clickhouse_serving_profile(self):
+        import httpx
+        with patch.dict(os.environ,SENTINEL_ANALYTICS_URL="http://clickhouse:8123",
+                        CLICKHOUSE_PASSWORD="test-value"):
+            def read(request):
+                self.assertEqual(request.url.host,"clickhouse")
+                self.assertIn(b"sentinel.payment_overview",request.content)
+                return httpx.Response(200,json={"data":[
+                    {"method":"UPI","payments":"1","paise":"1234","alerts":"0"}
+                ]})
+            actual_client = httpx.Client
+            with patch("sentinel.analytics.httpx.Client",
+                       side_effect=lambda **_: actual_client(transport=httpx.MockTransport(read))):
+                self.assertEqual(self.client.get("/analytics/overview").json(),
+                    [{"method":"UPI","payments":1,"paise":1234,"alerts":0}])
+
+    def test_analytics_store_failure_is_visible(self):
+        import httpx
+        with patch.dict(os.environ,SENTINEL_ANALYTICS_URL="http://clickhouse:8123"):
+            with patch("sentinel.api.payment_overview",side_effect=httpx.ConnectError("offline")):
+                self.assertEqual(self.client.get("/analytics/overview").status_code,503)

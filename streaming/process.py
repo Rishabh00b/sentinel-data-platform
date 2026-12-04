@@ -3,16 +3,7 @@ import os
 from pyspark.sql import SparkSession, functions as F
 from lake_tables import initialize, publish
 
-def run():
-    spark = SparkSession.builder.appName("SentinelCapture").getOrCreate()
-    spark.conf.set("spark.sql.session.timeZone","UTC")
-    spark.sql("CREATE NAMESPACE IF NOT EXISTS lake.sentinel")
-    spark.sql("""CREATE TABLE IF NOT EXISTS lake.sentinel.capture (
-        topic STRING, partition INT, offset BIGINT, broker_time TIMESTAMP,
-        raw STRING, id STRING, account STRING, method STRING, amount_paise BIGINT,
-        event_time TIMESTAMP, score INT, invalid_reason STRING)
-        USING iceberg PARTITIONED BY (days(broker_time))""")
-    initialize(spark)
+def read_capture(spark):
     kafka = (spark.readStream.format("kafka")
              .option("kafka.bootstrap.servers", os.environ["KAFKA_BOOTSTRAP"])
              .option("subscribe","sentinel.public.transactions")
@@ -30,6 +21,22 @@ def run():
         WHEN row_id IS NULL OR id IS NULL OR row_id <> id THEN 'identity_mismatch'
         WHEN account IS NULL OR method IS NULL OR amount_paise IS NULL OR amount_paise <= 0
              OR event_time IS NULL OR score IS NULL THEN 'invalid_payment' END""")).drop("row_id","op")
+    return checked
+
+def run():
+    spark = SparkSession.builder.appName("SentinelCapture").getOrCreate()
+    spark.conf.set("spark.sql.session.timeZone","UTC")
+    spark.sql("CREATE NAMESPACE IF NOT EXISTS lake.sentinel")
+    spark.sql("""CREATE TABLE IF NOT EXISTS lake.sentinel.capture (
+        topic STRING, partition INT, offset BIGINT, broker_time TIMESTAMP,
+        raw STRING, id STRING, account STRING, method STRING, amount_paise BIGINT,
+        event_time TIMESTAMP, score INT, invalid_reason STRING)
+        USING iceberg PARTITIONED BY (days(broker_time))""")
+    initialize(spark)
+    if os.getenv("SENTINEL_SPARK_METRICS"):
+        from telemetry import Progress
+        spark.streams.addListener(Progress(os.environ["SENTINEL_SPARK_METRICS"]))
+    checked = read_capture(spark)
 
     def persist(batch, batch_id):
         batch.createOrReplaceTempView("incoming_capture")

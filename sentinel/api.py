@@ -2,15 +2,19 @@
 import json
 import os
 import sqlite3
+from pathlib import Path
 from contextlib import closing
 from datetime import timezone, datetime
 from typing import Literal
 from uuid import UUID
 
+import httpx
+
 from fastapi import Depends, FastAPI, HTTPException, Query
 from pydantic import AwareDatetime, BaseModel, Field
 
 from sentinel.access import authorize
+from sentinel.analytics import payment_overview
 
 app = FastAPI(title="Sentinel", version="0.1.0")
 
@@ -83,7 +87,12 @@ def health():
 
 @app.get("/analytics/overview", dependencies=[Depends(authorize)])
 def overview():
-    """Compute dashboard totals directly from committed payments."""
+    """Read the serving aggregate, or the operational store in the light profile."""
+    if os.getenv("SENTINEL_ANALYTICS_URL"):
+        try:
+            return payment_overview()
+        except (httpx.HTTPError, ValueError, KeyError) as exc:
+            raise HTTPException(503, "Analytical store unavailable") from exc
     if os.getenv("DATABASE_URL"):
         amount = "CAST(payload::jsonb->>'amount_paise' AS BIGINT)"
         score = "CAST(assessment::jsonb->>'score' AS INTEGER)"
@@ -103,10 +112,19 @@ def metrics():
     from fastapi.responses import PlainTextResponse
     with closing(connect()) as db:
         total = db.execute("SELECT COUNT(*) AS total FROM transactions").fetchone()["total"]
+    spark_path = os.getenv("SENTINEL_SPARK_METRICS")
+    spark_metrics = ""
+    if spark_path:
+        try:
+            spark_metrics = Path(spark_path).read_text(encoding="ascii")
+        except FileNotFoundError:
+            pass
     return PlainTextResponse(
         "# HELP sentinel_stored_payments Number of committed payments.\n"
         "# TYPE sentinel_stored_payments gauge\n"
-        f"sentinel_stored_payments {total}\n", media_type="text/plain; version=0.0.4")
+        + f"sentinel_stored_payments {total}\n" + spark_metrics,
+        media_type="text/plain; version=0.0.4")
+
 
 class Review(BaseModel, extra="forbid"):
     id: UUID

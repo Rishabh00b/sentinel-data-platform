@@ -1,0 +1,65 @@
+{
+  "split_sizes": [
+    119885,
+    274777,
+    300813
+  ],
+  "models": {
+    "all_features": {
+      "logistic_regression": {
+        "threshold": 0.23214110651724734,
+        "average_precision": 0.9996552063643556,
+        "true_positives": 2641,
+        "false_positives": 0,
+        "true_negatives": 298161,
+        "false_negatives": 11,
+        "precision": 1.0,
+        "recall": 0.9958521870286576,
+        "f1": 0.9979217834876252,
+        "false_positive_rate": 0.0,
+        "fit_seconds": 0.11971552699998256
+      },
+      "random_forest": {
+        "threshold": 0.6875,
+        "average_precision": 0.9999991482294458,
+        "true_positives": 2650,
+        "false_positives": 1,
+        "true_negatives": 298160,
+        "false_negatives": 2,
+        "precision": 0.999622783855149,
+        "recall": 0.9992458521870287,
+        "f1": 0.9994342824816141,
+        "false_positive_rate": 3.3538926955570983e-06,
+        "fit_seconds": 3.094515311000009
+      }
+    },
+    "without_balance_equality": {
+      "logistic_regression": {
+        "threshold": 0.6555625086416168,
+        "average_precision": 0.5785924385313878,
+        "true_positives": 1127,
+        "false_positives": 368,
+        "true_negatives": 297793,
+        "false_negatives": 1525,
+        "precision": 0.7538461538461538,
+        "recall": 0.4249622926093514,
+        "f1": 0.5435254400771642,
+        "false_positive_rate": 0.001234232511965012,
+        "fit_seconds": 0.15898698600000216
+      },
+      "random_forest": {
+        "threshold": 0.8582438601734387,
+        "average_precision": 0.8760938070022665,
+        "true_positives": 1886,
+        "false_positives": 77,
+        "true_negatives": 298084,
+        "false_negatives": 766,
+        "precision": 0.9607743250127356,
+        "recall": 0.7111613876319759,
+        "f1": 0.8173347778981582,
+        "false_positive_rate": 0.0002582497375578966,
+        "fit_seconds": 3.498701283999992
+      }
+    }
+  }
+}

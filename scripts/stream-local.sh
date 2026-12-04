@@ -21,7 +21,7 @@ if [[ "$ICEBERG_WAREHOUSE" == s3://* ]]; then
     --conf spark.sql.catalog.lake.s3.path-style-access=true
   )
 fi
-exec spark-submit --master 'local[2]' --driver-memory 1g --py-files streaming/serving.py,streaming/lake_tables.py \
+exec spark-submit --master 'local[2]' --driver-memory 1g --py-files streaming/serving.py,streaming/lake_tables.py,streaming/telemetry.py \
   --packages "$packages" \
   --conf spark.sql.shuffle.partitions=2 \
   --conf spark.sql.extensions=org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions \

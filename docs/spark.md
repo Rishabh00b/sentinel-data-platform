@@ -20,3 +20,6 @@ For a Spark driver running on the same host as Docker, set KAFKA_BOOTSTRAP=local
 Run streaming/views.sql after the capture table exists. Silver selects the earliest valid observation for each immutable payment ID and exposes conflict counts for investigation. Gold aggregates these canonical payments by UTC day and method. The local Hadoop catalog supports Spark session views; execute the SQL in the analytical session that will query them.
 
 Malformed records are preserved in Iceberg and sent to sentinel.invalid. The dead-letter key includes source topic, partition and offset. A crash after the Kafka write can redeliver the same key. Dead-letter consumers should deduplicate that key before opening an investigation.
+
+### Event-time health windows
+Run `SPARK_CHECKPOINT=file:///data/checkpoints/event-health bash scripts/stream-local.sh streaming/event_health.py` as a separate query. The 15-minute watermark controls when five-minute transport windows finalize. These windows count accepted envelopes and can include duplicate observations. The financial Gold table uses canonical payments and revises old buckets when late data arrives. A timestamp more than five minutes ahead of broker time cannot advance the health watermark. Always use distinct checkpoints for the two queries.
