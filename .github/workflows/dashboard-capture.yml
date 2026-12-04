@@ -1,0 +1,49 @@
+name: Verify dashboard navigation and publish captures
+on:
+  push:
+    branches: [dashboard/record-navigation]
+permissions:
+  contents: write
+jobs:
+  dashboard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements-dashboard.txt playwright==1.55.0
+      - run: python -m unittest discover -s tests -v
+      - name: Exercise six pages against the populated development API
+        run: |
+          python -m uvicorn sentinel.api:app >/tmp/api.log 2>&1 &
+          streamlit run sentinel/dashboard.py --server.headless=true >/tmp/ui.log 2>&1 &
+          trap 'tail -20 /tmp/ui.log' EXIT
+          curl --retry 20 --retry-all-errors --retry-delay 1 -fsS http://localhost:8000/health
+          python -m sentinel.simulate --count 240 --rate 100 --with-entities --start 2026-01-01T00:00:00+00:00
+          python tests/portfolio_screenshots.py
+          python - <<'PY'
+          from streamlit.testing.v1 import AppTest
+          import json
+          app = AppTest.from_file("sentinel/dashboard.py").run()
+          app.sidebar.radio[0].set_value("Historical model").run()
+          spec = json.loads(app.get("arrow_vega_lite_chart")[0].proto.spec)
+          enc = spec["encoding"]
+          assert enc["xOffset"]["field"] == "Features"
+          assert enc["y"]["stack"] is None and enc["y"]["scale"]["domain"] == [0,1]
+          PY
+      - name: Publish checked source and screenshots
+        run: |
+          head=$(git rev-parse HEAD)
+          git switch main
+          git diff --exit-code HEAD...$head --no-patch --quiet -- README.md
+          git checkout "$head" -- sentinel/dashboard.py tests/portfolio_screenshots.py docs/screenshots.md
+          cp dashboard-screenshots/*.png docs/screenshots/
+          git add docs/screenshots
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Improve dashboard record navigation and verify six populated views [skip ci]'
+          git push origin HEAD:main
