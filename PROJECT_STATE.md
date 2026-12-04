@@ -19,11 +19,16 @@
 - The dashboard exposes six views. Grafana gets live Prometheus metrics through the monitoring overlay. CPU and memory come from the optional host-side Docker sampler.
 - The Spark exporter uses durationMs.triggerExecution. Spark scan counts include callback rereads. The throughput panel uses committed observations divided by microbatch processing time. The host creates the read-only API metrics mount before Docker starts.
 
+## Targeted release validation
+- [Populated migration job](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47257319588) upgraded revision 002 to 003. It preserved 1,368 paise and a linked review, and backfilled three payment relationships across accounts A10, A11, and A14.
+- [S3 recovery and warm-load run](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47257103958) exercises the existing cross-sink replay assertions against the S3-compatible catalog and short bursts at three offered rates. The original six CI jobs were left untouched.
+- [Targeted workflow guide](docs/release-validation.md) describes how to reproduce the jobs in disposable Compose environments.
+
 ## Release work still open
 - Verify Windows CPU, free RAM, disk and Docker memory allocation on the target machine using scripts/hardware.ps1. Resource limits follow the supplied configuration pending measurements.
 - Run a warm sustained throughput ramp and find the effective rate before citing 500 or 1,000 transactions/s. The recorded cold-start test does not establish sustained capacity.
 - Run full cross-sink failure and replay with the S3-backed catalog. The S3 probe and filesystem capture have separate evidence.
-- Test upgrading a populated PostgreSQL database, expand analytical entity dimensions, and complete the local release demonstration. Track these items in GitHub issues 1–4.
+- Expand analytical entity dimensions and complete the local release demonstration. Track these items in GitHub issues 1–4.
 - Keep the repository private during validation. Publication requires owner approval.
 
 See README.md, docs/traceability.md, docs/windows.md and docs/interview-questions.md for setup, traceability and 100 interview exercises.
