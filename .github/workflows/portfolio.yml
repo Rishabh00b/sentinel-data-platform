@@ -2,11 +2,12 @@ name: Sentinel portfolio verification
 on:
   workflow_dispatch:
   push:
-    branches: [validation/portfolio]
+    branches: [validation/portfolio, validation/dependency-audit]
 permissions:
   contents: read
 jobs:
   portfolio:
+    if: github.ref_name != 'validation/dependency-audit'
     runs-on: ubuntu-latest
     timeout-minutes: 22
     env:
@@ -70,7 +71,14 @@ jobs:
       - name: Audit Python runtime and dashboard dependencies
         run: |
           mkdir -p state/audit
-          pip-audit -r requirements-postgres.txt -r requirements-dashboard.txt -r requirements-xgboost-linux.txt --format json -o state/audit/python.json
+          status=0
+          pip-audit -r requirements-postgres.txt -r requirements-dashboard.txt -r requirements-xgboost-linux.txt --format json -o state/audit/python.json || status=$?
+          if test -s state/audit/python.json; then
+            jq -c '.dependencies[] | select(.vulns | length > 0) |
+                {name, version, advisory_count:(.vulns | length),
+                 fixed_versions:([.vulns[].fix_versions[]] | unique)}' state/audit/python.json
+          fi
+          exit "$status"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
