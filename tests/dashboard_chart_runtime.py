@@ -1,9 +1,10 @@
 """Check the feature ablation encoding passed to Streamlit."""
+from pathlib import Path
 from unittest.mock import patch
 
 from streamlit.testing.v1 import AppTest
 
-app = AppTest.from_file("sentinel/dashboard.py", default_timeout=15).run()
+app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "sentinel/dashboard.py"), default_timeout=15).run()
 with patch("streamlit.vega_lite_chart") as chart:
     app.sidebar.radio[0].set_value("Historical model").run()
 assert not app.exception
