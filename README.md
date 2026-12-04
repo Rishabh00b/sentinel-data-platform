@@ -18,18 +18,9 @@ The sustained run reconciled **5,718,021,949 paise**. See [environment and resou
 
 ## Architecture
 
-```mermaid
-flowchart TD
-    Generator["Synthetic INR generator"] --> API["FastAPI"]
-    API --> PostgreSQL
-    PostgreSQL --> Debezium
-    Debezium --> Kafka
-    Kafka --> Spark["Spark Structured Streaming"]
-    Spark --> Iceberg["Iceberg Bronze, Silver and Gold"]
-    Spark --> ClickHouse
-    Spark --> DLQ["Kafka dead-letter topic"]
-    ClickHouse --> Dashboard["Streamlit through the API"]
-```
+![Synthetic INR payments flow through FastAPI, PostgreSQL, Debezium and Kafka to Spark, which writes to Iceberg, ClickHouse and a Kafka dead-letter topic. Streamlit shows payment analytics and offline PaySim results.](docs/images/sentinel-architecture.png)
+
+[Technical architecture diagram and delivery boundaries](docs/architecture.md)
 
 | Capability | Evidence |
 |---|---|
