@@ -1,0 +1,72 @@
+name: Private Sentinel v1.0.0 release
+on:
+  push:
+    branches: [release/v1.0.0]
+    paths: ['.github/workflows/private-v1-release.yml']
+permissions:
+  contents: write
+jobs:
+  acceptance:
+    if: github.repository == 'Rishabh00b/sentinel-data-platform'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: Rishabh00b/sentinel-data-platform
+      TARGET: 698bcbe62b3733108c6eb1ec4689e965de1f897a
+      TESTED: f410bda343dc88712d498d99bd6a36dd6ad9b84d
+      TAG: v1.0.0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify private repository and audited release target
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO" --jq .private)" = true
+          test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$TARGET"
+          git switch --detach "$TARGET"
+          git merge-base --is-ancestor "$TESTED" "$TARGET"
+          unexpected=$(git diff --name-only "$TESTED" "$TARGET" | grep -Ev '^(README\.md|PROJECT_STATE\.md|docs/(performance|traceability|windows|interview-roadmap|release-v1)\.md|docs/releases/v1\.0\.0\.md|reports/windows-(smoke|profile|environment)\.json)$' || true)
+          test -z "$unexpected"
+          python3 scripts/release_scan.py
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          import subprocess
+
+          read = lambda name: json.loads(Path("reports",name+".json").read_text())
+          env, smoke, load = map(read,["windows-environment","windows-smoke","windows-profile"])
+          assert env["application_tests_passed"] == 15
+          assert env["storage_profile"] == "filesystem-backed Iceberg"
+          assert smoke["payments"] == smoke["reconciled_unique_ids"] == 600
+          assert load["payments"] == load["reconciled_unique_ids"] == 18000
+          initial = env["initial_dashboard"]
+          assert initial["synthetic_payments"] + smoke["payments"] + load["payments"] == 18620
+          assert initial["paise"] + smoke["reconciliation_paise"] + load["reconciliation_paise"] == 5865126199
+          emails = set(subprocess.check_output(["git","log","--all","--format=%ae"], text=True).splitlines())
+          other = [e for e in emails if e and not e.endswith("@users.noreply.github.com") and e != "noreply@github.com"]
+          print("Unique author addresses outside GitHub noreply:", len(other))
+          PY
+      - name: Publish and verify private release
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO" --jq .private)" = true
+          test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$TARGET"
+          sed "s#](../#](https://github.com/$GH_REPO/blob/$TAG/docs/#g" docs/releases/v1.0.0.md > "$RUNNER_TEMP/release-notes.md"
+          opts=(--target "$TARGET")
+          if [[ -n "$(git ls-remote --tags origin "refs/tags/$TAG")" ]]; then
+            git fetch --no-tags origin "refs/tags/$TAG"
+            test "$(git rev-parse 'FETCH_HEAD^{commit}')" = "$TARGET"
+            opts=(--verify-tag)
+          fi
+          if ! gh release view "$TAG" --json url >/dev/null 2>&1; then
+            gh release create "$TAG" "${opts[@]}" --title "Sentinel v1.0.0" --notes-file "$RUNNER_TEMP/release-notes.md"
+          fi
+          git fetch --no-tags origin "refs/tags/$TAG"
+          test "$(git rev-parse 'FETCH_HEAD^{commit}')" = "$TARGET"
+          test "$(gh api "repos/$GH_REPO" --jq .private)" = true
+          gh release view "$TAG" --json url,tagName,isDraft,isPrerelease --jq 'select(.isDraft == false and .isPrerelease == false)'
+          printf 'Verified private tag %s at %s\n' "$TAG" "$TARGET"
