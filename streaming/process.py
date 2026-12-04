@@ -43,33 +43,50 @@ def run():
         spark.streams.addListener(Progress(metrics_path))
     checked = read_capture(spark)
 
-    def persist(batch, batch_id):
-        started = time.monotonic()
-        batch.createOrReplaceTempView("incoming_capture")
-        batch.sparkSession.sql("""MERGE INTO lake.sentinel.capture t USING incoming_capture s
-            ON t.topic=s.topic AND t.partition=s.partition AND t.offset=s.offset
-            WHEN NOT MATCHED THEN INSERT *""")
-        invalid = batch.where("invalid_reason IS NOT NULL").selectExpr(
-            "concat_ws(':',topic,CAST(partition AS STRING),CAST(offset AS STRING)) AS key",
-            "to_json(struct(topic,partition,offset,invalid_reason,raw)) AS value")
-        if not invalid.isEmpty():
-            (invalid.write.format("kafka").option("kafka.bootstrap.servers",os.environ["KAFKA_BOOTSTRAP"])
-             .option("topic","sentinel.invalid").save())
-        canonical = publish(batch)
-        if os.getenv("CLICKHOUSE_URL"):
-            from serving import send
-            send(canonical.toLocalIterator(), os.environ["CLICKHOUSE_URL"], os.environ["CLICKHOUSE_PASSWORD"])
-        if metrics_path:
-            from telemetry import committed_batch
-            committed_batch(metrics_path,batch,started)
+    serving_ready = False
 
+    def persist(batch, batch_id):
+        nonlocal serving_ready
+        started = time.monotonic()
+        phases = {}
+        # The callback consumes this microbatch repeatedly. Keep the decoded
+        # rows bounded by maxOffsetsPerTrigger and spill when memory is tight.
+        batch.persist()
+        try:
+            batch.createOrReplaceTempView("incoming_capture")
+            batch.sparkSession.sql("""MERGE INTO lake.sentinel.capture t USING incoming_capture s
+                ON t.topic=s.topic AND t.partition=s.partition AND t.offset=s.offset
+                WHEN NOT MATCHED THEN INSERT *""")
+            phases["iceberg_bronze"] = time.monotonic()-started
+            invalid = batch.where("invalid_reason IS NOT NULL").selectExpr(
+                "concat_ws(':',topic,CAST(partition AS STRING),CAST(offset AS STRING)) AS key",
+                "to_json(struct(topic,partition,offset,invalid_reason,raw)) AS value")
+            if not invalid.isEmpty():
+                (invalid.write.format("kafka").option("kafka.bootstrap.servers",os.environ["KAFKA_BOOTSTRAP"])
+                 .option("topic","sentinel.invalid").save())
+            canonical = publish(batch, phases)
+            endpoint = os.getenv("CLICKHOUSE_URL")
+            if endpoint:
+                from serving import ensure_columns, send
+                password = os.environ["CLICKHOUSE_PASSWORD"]
+                send_started = time.monotonic()
+                if not serving_ready:
+                    ensure_columns(endpoint,password)
+                    serving_ready = True
+                send(canonical.toLocalIterator(),endpoint,password)
+                phases["clickhouse_with_fetch"] = time.monotonic()-send_started
+            if metrics_path:
+                from telemetry import committed_batch
+                committed_batch(metrics_path,batch,started,phases,batch_id)
+        finally:
+            batch.unpersist()
 
     writer = (checked.writeStream.foreachBatch(persist)
              .option("checkpointLocation",os.environ["SPARK_CHECKPOINT"]))
     if os.getenv("SPARK_AVAILABLE_NOW") == "1":
         writer = writer.trigger(availableNow=True)
     else:
-        writer = writer.trigger(processingTime="10 seconds")
+        writer = writer.trigger(processingTime=os.getenv("SPARK_TRIGGER_INTERVAL","3 seconds"))
     writer.start().awaitTermination()
 
 if __name__ == "__main__":

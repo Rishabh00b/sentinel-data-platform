@@ -5,6 +5,8 @@ from sqlalchemy import create_engine
 engine = create_engine(os.environ["DATABASE_URL"], pool_pre_ping=True, pool_size=4, max_overflow=2)
 
 class Connection:
+    supports_dimension_cte = True
+
     def __init__(self):
         self.db = engine.connect()
 
