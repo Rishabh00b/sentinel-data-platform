@@ -1,0 +1,106 @@
+{
+  "source_run": 47257103958,
+  "source_job": 144787049217,
+  "artifact_id": 15804197577,
+  "warehouse": "S3-compatible SeaweedFS with PostgreSQL JDBC catalog",
+  "recovery_wallclock_seconds": 35,
+  "concurrency_per_load_trial": 32,
+  "warmup": {
+    "payments": 25,
+    "target_requests_per_second": 25,
+    "api_requests_per_second": 25.251456376231726,
+    "pipeline_visible_per_second": 0.7329335975351983,
+    "api_latency_ms": {
+      "p50": 15.038,
+      "p95": 113.709,
+      "p99": 115.525
+    },
+    "visibility_latency_ms": {
+      "p50": 33627.956,
+      "p95": 33982.588,
+      "p99": 33983.916
+    },
+    "clickhouse_query_ms": {
+      "p50": 9.922,
+      "p95": 15.549,
+      "p99": 20.195
+    },
+    "reconciliation_paise": 2439660,
+    "reconciled_unique_ids": 25,
+    "visibility_poll_seconds": 0.25
+  },
+  "trials": [
+    {
+      "payments": 1000,
+      "target_requests_per_second": 100,
+      "api_requests_per_second": 98.33788275076753,
+      "pipeline_visible_per_second": 37.88468163315014,
+      "api_latency_ms": {
+        "p50": 5.906,
+        "p95": 133.732,
+        "p99": 396.849
+      },
+      "visibility_latency_ms": {
+        "p50": 17171.245,
+        "p95": 20821.686,
+        "p99": 21221.58
+      },
+      "clickhouse_query_ms": {
+        "p50": 15.224,
+        "p95": 42.781,
+        "p99": 77.037
+      },
+      "reconciliation_paise": 397389993,
+      "reconciled_unique_ids": 1000,
+      "visibility_poll_seconds": 0.25
+    },
+    {
+      "payments": 5000,
+      "target_requests_per_second": 500,
+      "api_requests_per_second": 86.98965891867752,
+      "pipeline_visible_per_second": 72.25488435025012,
+      "api_latency_ms": {
+        "p50": 258.771,
+        "p95": 997.366,
+        "p99": 1579.397
+      },
+      "visibility_latency_ms": {
+        "p50": 17928.932,
+        "p95": 25220.51,
+        "p99": 26741.936
+      },
+      "clickhouse_query_ms": {
+        "p50": 110.076,
+        "p95": 222.533,
+        "p99": 272.198
+      },
+      "reconciliation_paise": 1427087618,
+      "reconciled_unique_ids": 5000,
+      "visibility_poll_seconds": 0.25
+    },
+    {
+      "payments": 5000,
+      "target_requests_per_second": 1000,
+      "api_requests_per_second": 100.18358363390917,
+      "pipeline_visible_per_second": 78.21220184878183,
+      "api_latency_ms": {
+        "p50": 261.988,
+        "p95": 773.621,
+        "p99": 1314.974
+      },
+      "visibility_latency_ms": {
+        "p50": 17549.23,
+        "p95": 23623.125,
+        "p99": 24576.068
+      },
+      "clickhouse_query_ms": {
+        "p50": 104.104,
+        "p95": 200.497,
+        "p99": 239.041
+      },
+      "reconciliation_paise": 1555712964,
+      "reconciled_unique_ids": 5000,
+      "visibility_poll_seconds": 0.25
+    }
+  ]
+}

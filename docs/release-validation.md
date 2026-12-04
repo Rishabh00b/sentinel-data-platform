@@ -11,3 +11,7 @@ After checkpoint recovery, a small warm-up must be visible in ClickHouse. The ne
 ## Populated database upgrade
 
 The migration job applies revision 002 on a fresh database, inserts synthetic transactions and a linked review, and upgrades to head. It checks the exact monetary total, the legacy review, and expected backfilled entity relationships.
+
+## Verified measurements
+
+See [the hosted S3 release results](../reports/release-validation-ci.json) and [the archived raw measurements](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47257103958/artifacts/15804197577). HTTP and per-payment visibility timers begin at the actual submission, after a concurrency slot becomes available. Overall visibility throughput includes the time needed to submit and drain the workload.

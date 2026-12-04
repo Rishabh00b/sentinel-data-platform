@@ -15,19 +15,19 @@
 - PostgreSQL is the payment authority. ClickHouse serves the overview in the analytics profile. Entity rankings use operational relationships.
 - Full replay uses separate checkpoints and stable sink keys. Logical aggregate idempotence is verified. Dead-letter records may repeat with the same source-position key.
 - The financial Gold table accepts late corrections. The separate health stream uses a 15-minute watermark and counts broker observations.
-- Local object storage uses SeaweedFS with Iceberg S3FileIO and PostgreSQL JDBC catalog metadata. Filesystem-backed capture and S3 storage behavior have separate CI jobs.
+- Local object storage uses SeaweedFS with Iceberg S3FileIO and PostgreSQL JDBC catalog metadata. Filesystem-backed capture runs in application CI. The targeted release workflow verifies the complete S3 replay.
 - The dashboard exposes six views. Grafana gets live Prometheus metrics through the monitoring overlay. CPU and memory come from the optional host-side Docker sampler.
 - The Spark exporter uses durationMs.triggerExecution. Spark scan counts include callback rereads. The throughput panel uses committed observations divided by microbatch processing time. The host creates the read-only API metrics mount before Docker starts.
 
 ## Targeted release validation
 - [Populated migration job](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47257319588) upgraded revision 002 to 003. It preserved 1,368 paise and a linked review, and backfilled three payment relationships across accounts A10, A11, and A14.
-- [S3 recovery and warm-load run](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47257103958) exercises the existing cross-sink replay assertions against the S3-compatible catalog and short bursts at three offered rates. The original six CI jobs were left untouched.
+- [S3 recovery and warm-load run](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47257103958) passed the forced ClickHouse failure, checkpoint restart, and full replay against the S3-compatible Iceberg catalog. Restart took 35 s, including Spark startup.
+- The three warm trials at 100, 500, and 1,000 offered requests/s achieved 98.34, 86.99, and 100.18 HTTP submissions/s and 37.88, 72.25, and 78.21 visible payments/s. All 11,000 payments and 3,380,190,575 paise reconciled. The separate 25-payment warm-up also reconciled. See reports/release-validation-ci.json and the [raw measurement artifact](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47257103958/artifacts/15804197577).
 - [Targeted workflow guide](docs/release-validation.md) describes how to reproduce the jobs in disposable Compose environments.
 
 ## Release work still open
 - Verify Windows CPU, free RAM, disk and Docker memory allocation on the target machine using scripts/hardware.ps1. Resource limits follow the supplied configuration pending measurements.
-- Run a warm sustained throughput ramp and find the effective rate before citing 500 or 1,000 transactions/s. The recorded cold-start test does not establish sustained capacity.
-- Run full cross-sink failure and replay with the S3-backed catalog. The S3 probe and filesystem capture have separate evidence.
+- Measure sustained throughput with longer trials and tune ingestion and processing before targeting 500 or 1,000 achieved transactions/s. Hosted warm trials lasted five to ten seconds at the offered rates and took longer to drain.
 - Expand analytical entity dimensions and complete the local release demonstration. Track these items in GitHub issues 1–4.
 - Keep the repository private during validation. Publication requires owner approval.
 
