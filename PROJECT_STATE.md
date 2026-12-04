@@ -47,3 +47,9 @@ See README.md, docs/traceability.md, docs/windows.md and docs/interview-question
 - The local sustained run reconciled 18,000 synthetic payments and 5,718,021,949 paise at 99.93 HTTP payments/s and 96.04 visible payments/s. The smoke reconciled 600 payments. The supplied screenshot corroborates the combined count of 18,620 and total of ₹58,651,261.99.
 - [Local environment](reports/windows-environment.json), [smoke JSON](reports/windows-smoke.json), and [sustained JSON](reports/windows-profile.json) transcribe owner-supplied terminal results. The independently run release workspace suite also passed 15 application tests.
 - [v1.0.0 acceptance and notes](docs/release-v1.md). Documentation and report changes after `f410bda` do not alter the tested application.
+
+## Private release verification
+
+- [Sentinel v1.0.0](https://github.com/Rishabh00b/sentinel-data-platform/releases/tag/v1.0.0) is published in this private repository at `698bcbe`. The tag preserves the application tested on `f410bda`.
+- The [release scan](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47334398626) found zero covered secret or restricted-data matches across 284 reachable blobs. One distinct author address is outside GitHub's noreply format. Review it for public exposure before approving any visibility change. No history has been rewritten.
+- The Windows report on `main` labels 4.0 GiB as available WSL memory and 3.6 GiB as used. The original tagged documentation mislabels the first value as total. This is a documentation correction to a post-run snapshot, with no change to the benchmark or tested code.
