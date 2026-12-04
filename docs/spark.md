@@ -23,3 +23,6 @@ Malformed records are preserved in Iceberg and sent to sentinel.invalid. The dea
 
 ### Event-time health windows
 Run `SPARK_CHECKPOINT=file:///data/checkpoints/event-health bash scripts/stream-local.sh streaming/event_health.py` as a separate query. The 15-minute watermark controls when five-minute transport windows finalize. These windows count accepted envelopes and can include duplicate observations. The financial Gold table uses canonical payments and revises old buckets when late data arrives. A timestamp more than five minutes ahead of broker time cannot advance the health watermark. Always use distinct checkpoints for the two queries.
+
+## Catalog maintenance
+Inspect capture.snapshots, capture.files and capture.partitions before choosing retention or maintenance settings. On a disposable catalog, call lake.system.rewrite_data_files to combine small data files. Read snapshot-specific data before expiring snapshots. In a long-running deployment pick a retention window that exceeds the supported recovery and replay period, then schedule maintenance during a quiet period. The lake CI job calls the procedures on an isolated probe.

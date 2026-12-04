@@ -21,14 +21,16 @@ if CLICKHOUSE_URL=http://127.0.0.1:1 bash scripts/stream-local.sh > /tmp/forced-
 fi
 grep -m1 'Connection refused' /tmp/forced-sink-failure.log
 bash scripts/stream-local.sh tests/stream_assertions.py "$expected"
+recovery_start=$SECONDS
 bash scripts/stream-local.sh
+echo "recovery_wallclock_seconds=$((SECONDS - recovery_start))"
 test "$(clickhouse 'SELECT sum(payments), sum(paise) FROM sentinel.payment_overview')" = "$(printf '1\t%s' "$expected")"
 # Replay from earliest offsets using a new checkpoint and the same two sinks.
 SPARK_CHECKPOINT="${SPARK_CHECKPOINT}-replay" bash scripts/stream-local.sh
 bash scripts/stream-local.sh tests/stream_assertions.py "$expected"
 test "$(clickhouse 'SELECT sum(payments), sum(paise) FROM sentinel.payment_overview')" = "$(printf '1\t%s' "$expected")"
 curl -fsS http://localhost:8000/analytics/overview |
-  jq -e --argjson expected "$expected" 'map(.payments) | add == 1' >/dev/null
+  jq -e 'map(.payments) | add == 1' >/dev/null
 curl -fsS http://localhost:8000/analytics/overview |
   jq -e --argjson expected "$expected" 'map(.paise) | add == $expected' >/dev/null
 kafka console-consumer --bootstrap-server kafka:9092 --topic sentinel.invalid --from-beginning \

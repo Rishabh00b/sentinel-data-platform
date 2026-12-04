@@ -19,8 +19,11 @@ def read_capture(spark):
     checked = parsed.withColumn("invalid_reason",F.expr("""CASE
         WHEN op IS NULL OR op NOT IN ('c','r') THEN 'unsupported_envelope'
         WHEN row_id IS NULL OR id IS NULL OR row_id <> id THEN 'identity_mismatch'
-        WHEN account IS NULL OR method IS NULL OR amount_paise IS NULL OR amount_paise <= 0
-             OR event_time IS NULL OR score IS NULL THEN 'invalid_payment' END""")).drop("row_id","op")
+        WHEN NOT id RLIKE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+             OR account IS NULL OR NOT account RLIKE '^A[0-9]{1,12}$'
+             OR method IS NULL OR method NOT IN ('UPI','CARD','WALLET','TRANSFER')
+             OR amount_paise IS NULL OR NOT amount_paise BETWEEN 1 AND 1000000000000
+             OR event_time IS NULL OR score IS NULL OR NOT score BETWEEN 0 AND 100 THEN 'invalid_payment' END""")).drop("row_id","op")
     return checked
 
 def run():

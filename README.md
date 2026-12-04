@@ -3,6 +3,29 @@ The hosted integration test follows a generated payment through FastAPI, Postgre
 
 Sentinel accepts simulated INR payments, persists each payment once, and returns an explainable risk assessment. The historical experiment uses a separate labeled CSV. See reports/history.json for full counts, inferred types and evaluation metrics.
 
+## Architecture
+
+```mermaid
+flowchart TD
+    Generator["Synthetic INR generator"] --> API["FastAPI"]
+    API --> PostgreSQL
+    PostgreSQL --> Debezium
+    Debezium --> Kafka
+    Kafka --> Spark["Spark Structured Streaming"]
+    Spark --> Iceberg["Iceberg Bronze, Silver and Gold"]
+    Spark --> ClickHouse
+    Spark --> DLQ["Kafka dead-letter topic"]
+    ClickHouse --> Dashboard["Streamlit through the API"]
+```
+
+| Capability | Evidence |
+|---|---|
+| Recovery after interrupted serving | [Replay and exact aggregate checks](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47250268537) |
+| Local S3-backed Iceberg | [Restart, schema, time travel and compaction run](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47251209149) |
+| Live dashboard and offline evaluation views | [Genuine screenshot artifact](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47251764184/artifacts/15803510587) |
+| 100-payment pipeline smoke benchmark | [Recorded measurements](reports/stream-benchmark-ci.json) |
+| Historical feature comparison | [Chronological model comparison](reports/model_comparison.json) |
+
 ## Run locally
 Use Python 3.12 from the repository root.
 ```sh
@@ -26,7 +49,7 @@ The reader scans 100,000 rows per chunk. Training uses all early frauds and a se
 ## PostgreSQL
 In PowerShell, set $env:SENTINEL_PASSWORD to a local random URL-safe value and run docker compose up --build. Compose starts PostgreSQL with logical replication support, applies the Alembic migration and starts FastAPI. The API binds to loopback. The database stays on the Compose network. Run scripts/hardware.ps1 on the target Windows host to capture available memory, disk, processors and Docker allocation before increasing limits.
 
-## Architecture
+## Engineering decisions
 See docs/architecture.md for the target pipeline, persistence boundaries and verification status. PROJECT_STATE.md tracks outstanding work.
 
 ## Run the CDC increment
@@ -41,7 +64,7 @@ docker compose -f compose.yaml -f compose.stream.yaml exec kafka /opt/kafka/bin/
 The connector uses an initial snapshot followed by pgoutput changes. Connector configuration contains the development database credential within the local broker's configuration topic. Restrict the Compose network and loopback API to your development machine. Single-node Kafka is for development.
 
 ## Payment overview
-Start the API and simulator, install streamlit==1.45.1 and pandas==2.2.3, then run streamlit run sentinel/dashboard.py. The dashboard reads committed aggregates from /analytics/overview and shows payment count, INR volume and rule alerts by method. The lightweight overview currently queries the operational database.
+Start the API and simulator, install streamlit==1.45.1 and pandas==2.2.3, then run streamlit run sentinel/dashboard.py. The overview shows payment count, INR volume and rule alerts by method. The analytics profile serves these totals from ClickHouse. The light profile reads the operational database.
 
 ## Monitor ingestion
 Set GRAFANA_PASSWORD, then run docker compose -f compose.yaml -f compose.monitor.yaml up -d. Open Grafana on localhost:3000 and use Explore with the provisioned Prometheus source. Query sentinel_stored_payments to inspect the database count or up{job="sentinel-api"} for scrape health. Prometheus retains two days of samples subject to a 256 MB size limit.
@@ -86,3 +109,6 @@ With the CDC, Spark and ClickHouse services running, execute `python -m scripts.
 - [Interview walkthrough and practice](docs/interview.md)
 - [100 project interview questions](docs/interview-questions.md)
 - [GitHub Actions and dashboard screenshot artifacts](https://github.com/Rishabh00b/sentinel-data-platform/actions)
+
+To graph actual container CPU and memory, run `python -m scripts.docker_metrics` from a shell using the same COMPOSE_FILE setting. It samples only containers in that Compose project. The monitoring overlay mounts the resulting metrics file read-only. The optional sampler requires access to Docker from the shell.
+- [Architecture decisions and trade-offs](docs/decisions.md)

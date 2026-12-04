@@ -131,7 +131,8 @@ def metrics():
     spark_path = os.getenv("SENTINEL_SPARK_METRICS")
     spark_metrics = ""
     if spark_path:
-        for path in (Path(spark_path), Path(spark_path).with_suffix(".batch.prom")):
+        for path in (Path(spark_path), Path(spark_path).with_suffix(".batch.prom"),
+                     Path(spark_path).with_name("resources.prom")):
             try:
                 spark_metrics += path.read_text(encoding="ascii")
             except FileNotFoundError:

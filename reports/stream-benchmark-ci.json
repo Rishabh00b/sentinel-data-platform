@@ -1,0 +1,14 @@
+{
+  "source_run": 47251209149,
+  "scope": "100-payment cold Spark driver catch-up on GitHub-hosted Ubuntu, 250 ms visibility polling",
+  "payments": 100,
+  "target_requests_per_second": 100.0,
+  "api_requests_per_second": 83.22458155329642,
+  "pipeline_visible_per_second": 3.3947653284271486,
+  "api_latency_ms": {"p50": 144.416, "p95": 293.124, "p99": 564.752},
+  "visibility_latency_ms": {"p50": 28894.339, "p95": 29372.885, "p99": 29376.419},
+  "clickhouse_query_ms": {"p50": 10.298, "p95": 17.429, "p99": 62.261},
+  "reconciliation_paise": 9321946,
+  "reconciled_unique_ids": 100,
+  "job_result": "reconciled all benchmark rows. A subsequent scrape-file read failed before metrics were flushed."
+}
