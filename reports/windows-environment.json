@@ -1,0 +1,65 @@
+{
+  "source": "Owner-executed Windows 11 / Ubuntu WSL2 terminal results supplied by the repository owner and transcribed here. Original local JSON files were not read by the release reviewer.",
+  "tested_commit": "f410bda343dc88712d498d99bd6a36dd6ad9b84d",
+  "storage_profile": "filesystem-backed Iceberg",
+  "monitoring_profile_tested": false,
+  "laptop": "Lenovo IdeaPad Slim 3",
+  "cpu": "Intel Core i5-12450H",
+  "physical_cores": 8,
+  "logical_processors": 12,
+  "physical_ram_gib_approx": 16,
+  "windows": "Windows 11 Home",
+  "ubuntu": "Ubuntu 24.04.3 LTS",
+  "wsl": "2.6.3.0",
+  "docker_engine": "29.8.1",
+  "docker_compose": "5.5.1",
+  "docker_memory_allocation_gib": 7.61,
+  "python": "3.12",
+  "java": "17",
+  "spark": "3.5.6",
+  "free_windows_disk_gb_approx_before_deployment": 164,
+  "application_tests_passed": 15,
+  "verified_services": [
+    "FastAPI",
+    "PostgreSQL",
+    "Apache Kafka",
+    "Debezium CDC connector and task RUNNING",
+    "Apache Spark Structured Streaming",
+    "Filesystem-backed Apache Iceberg",
+    "ClickHouse",
+    "Streamlit"
+  ],
+  "initial_dashboard": {
+    "synthetic_payments": 20,
+    "paise": 1763623
+  },
+  "post_benchmark_snapshot": {
+    "wsl_total_reported_memory_gib": 4,
+    "wsl_used_memory_gib": 3.6,
+    "wsl_swap_used_mib": 7.5,
+    "wsl_swap_capacity_gib": 2,
+    "containers": {
+      "fastapi": {
+        "used_mib": 64.35,
+        "limit_mib": 384
+      },
+      "debezium": {
+        "used_mib": 467.2,
+        "limit_mib": 900
+      },
+      "kafka": {
+        "used_mib": 348.7,
+        "limit_mib": 800
+      },
+      "postgresql": {
+        "used_mib": 91.77,
+        "limit_mib": 640
+      },
+      "clickhouse": {
+        "used_mib": 435.1,
+        "limit_gib": 1.5
+      }
+    },
+    "peak_usage_measured": false
+  }
+}
