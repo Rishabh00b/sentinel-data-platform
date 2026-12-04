@@ -1,20 +1,38 @@
 {
-  "source_run": 47253225131,
-  "source_job": 144773980043,
-  "scope": "100-payment cold Spark driver catch-up on GitHub-hosted Ubuntu, 250 ms visibility polling",
+  "source_run": 47254072248,
+  "source_job": 144776812195,
+  "scope": "100-payment cold Spark driver catch-up on GitHub-hosted Ubuntu",
   "payments": 100,
-  "target_requests_per_second": 100.0,
-  "api_requests_per_second": 100.16497010311932,
-  "pipeline_visible_per_second": 4.521753179907238,
-  "api_latency_ms": {"p50": 7.346, "p95": 105.87, "p99": 113.017},
-  "visibility_latency_ms": {"p50": 21614.711, "p95": 22042.516, "p99": 22043.722},
-  "clickhouse_query_ms": {"p50": 7.583, "p95": 13.703, "p99": 17.494},
-  "reconciliation_paise": 23359789,
+  "target_requests_per_second": 100,
+  "api_requests_per_second": 100.32979265682518,
+  "pipeline_visible_per_second": 4.339254099333477,
+  "api_latency_ms": {
+    "p50": 11.104,
+    "p95": 141.443,
+    "p99": 154.43
+  },
+  "visibility_latency_ms": {
+    "p50": 22544.158,
+    "p95": 22959.412,
+    "p99": 22964.343
+  },
+  "clickhouse_query_ms": {
+    "p50": 8.955,
+    "p95": 15.72,
+    "p99": 39.897
+  },
+  "reconciliation_paise": 15952677,
   "reconciled_unique_ids": 100,
+  "visibility_poll_seconds": 0.25,
   "recovery_wallclock_seconds": 21,
-  "spark_trigger_seconds": 15.414,
+  "spark_trigger_seconds": 15.49,
+  "spark_committed_observations_per_second": 7.0324162909698815,
   "kafka_offsets_behind_at_batch_end": 0,
   "compose_memory_mib_post_run": {
-    "connect": 376.2, "kafka": 384, "api": 56.43, "postgresql": 43.23, "clickhouse": 281
+    "connect": 376.6,
+    "kafka": 379.6,
+    "api": 57.05,
+    "postgresql": 43.03,
+    "clickhouse": 278.5
   }
 }

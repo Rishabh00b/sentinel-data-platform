@@ -1,14 +1,15 @@
 # Sentinel implementation status
 
 ## Verified
+- [CI run 47254072248](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47254072248) passed all six jobs on implementation commit `214fec3`: capture, Spark, lakehouse, application verification, observability and repository hygiene.
 - Fourteen local tests pass. They cover validation, request conflicts, concurrent replay, permissions, reviews, entity links, serving errors, overview/metrics and abrupt API restart.
 - [Streaming recovery CI](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47250268537) verified three Kafka partitions, a cross-partition duplicate, a malformed event, ClickHouse interruption, checkpoint restart and a full replay. The canonical payment count and exact paise total reconciled in Iceberg and ClickHouse.
 - [Spark and lakehouse CI](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47252097545) passed a watermarked late-arrival fixture and S3-backed restart, Parquet persistence, schema evolution, time travel, compaction and snapshot expiration. The capture job in that run subsequently exposed a telemetry JSON error.
-- [Browser screenshots](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47251764184/artifacts/15803510587) show the live overview and historical model dashboard rendered by Streamlit with real inputs.
+- [Browser screenshots](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47254072248/artifacts/15801938220) show the live overview and historical model dashboard rendered by Streamlit with real inputs.
 - The full historical PaySim scan covered 6,362,620 rows. Logistic Regression, Random Forest and CPU XGBoost used the same temporal holdout. Removing balance equality produced average precision of 0.578592, 0.876094 and 0.951953 respectively. See reports/model_comparison.json.
-- [Hosted capture and benchmark](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47253225131/job/144773980043) reconciled all 100 payments and 23,359,789 paise. Offered load was 100 requests/s and actual HTTP throughput was 100.16/s. Effective cold-start visibility was 4.52/s with p95 22.04 s. The forced restart took 21 s including driver startup. These are finite samples. See reports/stream-benchmark-ci.json.
-- [Prometheus and Grafana CI](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47253554427/job/144775076561) passed payment and resource scraping and dashboard provisioning.
-- The [reachable-blob scanner](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47253554427/job/144775076794) scanned 201 blobs with zero findings. It covers common secret formats and restricted dataset filenames or headers. Release review still needs human inspection.
+- [Hosted capture and benchmark](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47254072248/job/144776812195) reconciled all 100 unique payments and 15,952,677 paise. At 100 offered requests/s, measured HTTP throughput was 100.33/s, cold-start visibility averaged 4.34/s and p95 visibility was 22.96 s. Spark measured 7.03 committed observations/s for its batch. Restart took 21 s, including driver startup. These are finite hosted samples. See reports/stream-benchmark-ci.json.
+- [Prometheus and Grafana CI](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47254072248/job/144776812640) passed payment and resource scraping and dashboard provisioning.
+- The [reachable-blob scanner](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47254072248/job/144776812843) scanned 209 blobs with zero findings. It covers common secret formats and restricted dataset filenames or headers. Release review still needs human inspection.
 
 ## Operational details
 - PostgreSQL is the payment authority. ClickHouse serves the overview in the analytics profile. Entity rankings use operational relationships.
