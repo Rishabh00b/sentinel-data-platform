@@ -34,7 +34,7 @@
     "paise": 1763623
   },
   "post_benchmark_snapshot": {
-    "wsl_total_reported_memory_gib": 4,
+    "wsl_available_memory_gib": 4,
     "wsl_used_memory_gib": 3.6,
     "wsl_swap_used_mib": 7.5,
     "wsl_swap_capacity_gib": 2,
