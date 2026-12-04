@@ -1,19 +1,17 @@
-# Sentinel v1.0.0 release candidate
+# Sentinel v1.0.0 acceptance
 
-## Release contents
+## Evidence
 
-- Synthetic INR payment ingestion with CDC, Kafka and Spark.
-- Replay-safe Iceberg Bronze, Silver and Gold and ClickHouse serving.
-- Compact local, filesystem Compose, and S3-compatible Compose profiles.
-- Streamlit analyst workspace, Prometheus metrics, Grafana and historical PaySim evaluation.
-- Hosted CI, targeted recovery and performance inputs, and a Windows demonstration procedure.
+- [Hosted correctness, S3 replay, portfolio and scoped dependency audit](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47260519073) passed. The Python audit and history scan are scoped to the listed dependencies and covered patterns.
+- [Owner-executed Windows filesystem acceptance](../reports/windows-environment.json) covers 15 passing tests, running CDC/streaming/serving services, and the Streamlit demonstration on implementation commit `f410bda`. The documentation changes after that commit leave the application unchanged.
+- [Local smoke](../reports/windows-smoke.json), [local sustained run](../reports/windows-profile.json), and [hosted comparison](performance.md) preserve exact counts, paise totals, observed rates, and constraints.
 
-## Acceptance
-
-Use the status and exact run links in [PROJECT_STATE.md](../PROJECT_STATE.md). Publish a private v1.0.0 tag and release only after the candidate passes its affected correctness tests, dependency review and the target Windows/WSL2 demonstration. Confirm that the performance report records exact reconciliation and does not conflate offered load, HTTP throughput and analytical visibility. Keep public visibility gated on owner approval.
+The release is suitable as a private portfolio baseline. Optional Windows S3 and monitoring, local connector restart from saved offsets, peak memory, production workload behavior, and maximum throughput are outside the accepted scope. Public visibility requires explicit owner approval.
 
 ## Resume bullets
 
-- Built Sentinel, a payment intelligence platform using FastAPI, PostgreSQL CDC, Kafka, Spark, Iceberg and ClickHouse, with an S3-compatible lakehouse and Prometheus/Grafana telemetry.
-- Reconciled all 21,600 synthetic payments in a three-minute hosted S3 workload and reduced observed p95 analytical visibility from 19.91 s to 17.72 s while preserving checkpoint and Kafka replay guarantees.
-- Profiled 6.36 million PaySim transactions and compared Logistic Regression, Random Forest and XGBoost on a temporal holdout, measuring the impact of a dominant synthetic feature.
+- **Data engineering:** Built a PostgreSQL CDC → Kafka → Spark → Iceberg → ClickHouse pipeline and reconciled **18,000/18,000 synthetic payments** in a 180-second Windows/WSL2 filesystem run.
+- **Backend engineering:** Implemented transactional ingestion and UUID-safe retries in FastAPI and PostgreSQL. Measured **99.93 HTTP payments/s**, and verified hosted S3-backed recovery after a forced serving failure.
+- **Software engineering:** Verified **15 application tests** and **six Streamlit views** with CI evidence, plus a tuned hosted comparison that reconciled **21,600 synthetic payments** and lowered observed p95 serving visibility from **19.91 s to 17.72 s**.
+
+[Interview roadmap](interview-roadmap.md) · [Publicity and reproducibility notes](windows.md)
