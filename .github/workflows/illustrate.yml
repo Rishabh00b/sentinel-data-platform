@@ -1,0 +1,70 @@
+name: Publish architecture illustration
+on:
+  push:
+    branches: [docs/architecture-artwork]
+permissions:
+  contents: write
+jobs:
+  illustrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover supplied artwork
+        run: base64 -d artwork-source.b64 > /tmp/sentinel.webp
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Optimize illustration and update architecture section
+        run: |
+          mkdir -p docs/images
+          python -m pip install Pillow
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image, ImageChops, ImageStat
+          import re
+          source = Image.open('/tmp/sentinel.webp').convert('RGB')
+          output = Path('docs/images/sentinel-architecture.png')
+          indexed = source.quantize(colors=256, method=Image.Quantize.MEDIANCUT)
+          error = ImageStat.Stat(ImageChops.difference(source, indexed.convert('RGB'))).rms
+          (indexed if max(error) < 4 else source).save(output, optimize=True)
+          with Image.open(output) as check:
+              assert check.format == 'PNG' and check.size == source.size
+              check.load()
+          print(source.size, output.stat().st_size, error)
+          architecture = Path('docs/architecture.md').read_text()
+          assert '```mermaid' in architecture
+          path = Path('README.md')
+          content = path.read_text()
+          replacement = """## Architecture
+
+          ![Synthetic INR payments flow through FastAPI, PostgreSQL, Debezium and Kafka to Spark, which writes to Iceberg, ClickHouse and a Kafka dead-letter topic. Streamlit shows payment analytics and offline PaySim results.](docs/images/sentinel-architecture.png)
+
+          [Technical architecture diagram and delivery boundaries](docs/architecture.md)"""
+          updated, count = re.subn(r'## Architecture\n\n```mermaid\n.*?\n```', replacement, content, count=1, flags=re.S)
+          assert count == 1
+          path.write_text(updated)
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add README.md docs/images/sentinel-architecture.png
+          git commit -m 'docs: illustrate the verified Sentinel architecture [skip ci]'
+          git push origin HEAD:main
+      - name: Verify GitHub README rendering and served PNG
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          gh api -H 'Accept: application/vnd.github.html+json' "repos/$GITHUB_REPOSITORY/readme?ref=$sha" > /tmp/readme.html
+          python - <<'PY'
+          from html.parser import HTMLParser
+          class Images(HTMLParser):
+              found = False
+              def handle_starttag(self, tag, attrs):
+                  a = dict(attrs)
+                  if tag == 'img' and 'sentinel-architecture.png' in str(attrs) and 'Synthetic INR payments' in a.get('alt',''):
+                      self.found = True
+          p = Images()
+          p.feed(open('/tmp/readme.html').read())
+          assert p.found
+          PY
+          gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/docs/images/sentinel-architecture.png?ref=$sha" | cmp - docs/images/sentinel-architecture.png
