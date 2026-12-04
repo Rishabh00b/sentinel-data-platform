@@ -173,6 +173,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r requirements.txt
+      - run: mkdir -p state/telemetry
       - run: docker compose up -d --build
       - run: curl --retry 20 --retry-all-errors --retry-delay 2 -fsS http://localhost:8000/health
       - run: python -m sentinel.simulate --count 1 --with-entities

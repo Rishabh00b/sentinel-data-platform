@@ -40,3 +40,7 @@ The SeaweedFS-backed lake job passed in [CI run 47251209149](https://github.com/
 The benchmark in run 47251209149 reconciled all 100 submitted IDs and 9,321,946 paise. Offered API load was 100/s, achieved HTTP submission was 83.22/s, and cold-start visibility was 3.39/s with p95 29.37 s. The job then failed because it read the telemetry file before Spark flushed progress. CI now waits for both telemetry files. See reports/stream-benchmark-ci.json. Verified Streamlit screenshots were uploaded by run 47251764184.
 
 CPU XGBoost 3.0.2 completed on the same PaySim holdout and is now in reports/model_comparison.json alongside Logistic Regression and Random Forest. Without balance equality, XGBoost reached average precision 0.951953, recall 0.77753 and 117 false positives at its validation-selected threshold. The historical performance remains isolated from live scoring.
+
+The wait exposed a separate Spark 3.5 listener error. Progress JSON reports trigger duration under durationMs.triggerExecution. The exporter now uses that field and has a fixture for duration and two-partition lag. Kafka-to-sink reconciliation was successful before the metrics-export failure.
+
+The first observability job showed that Docker had created the host bind directory as root. CI and setup instructions now create the directory from the host shell before Compose startup. The read-only API bind prevents service writes to host metrics files.

@@ -3,7 +3,12 @@ services:
     environment:
       SENTINEL_SPARK_METRICS: /telemetry/spark.prom
     volumes:
-      - ./state/telemetry:/telemetry:ro
+      - type: bind
+        source: ./state/telemetry
+        target: /telemetry
+        read_only: true
+        bind:
+          create_host_path: false
   prometheus:
     image: prom/prometheus:v3.4.1
     mem_limit: 384m

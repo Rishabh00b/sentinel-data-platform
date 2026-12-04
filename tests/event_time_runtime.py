@@ -3,10 +3,12 @@ import json
 import sys
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 from pyspark.sql import SparkSession
 
 sys.path.insert(0, str(Path.cwd()/"streaming"))
 from event_health import watermarked_counts
+from telemetry import Progress
 
 spark = SparkSession.builder.appName("SentinelWatermarkTest").getOrCreate()
 spark.conf.set("spark.sql.session.timeZone","UTC")
@@ -14,6 +16,17 @@ spark.conf.set("spark.sql.shuffle.partitions","2")
 
 with tempfile.TemporaryDirectory() as directory:
     root = Path(directory)
+    sample_path = root/"spark.prom"
+    listener = Progress(sample_path)
+    listener.onQueryProgress(SimpleNamespace(progress=SimpleNamespace(json=json.dumps({
+        "numInputRows":3,"inputRowsPerSecond":2.0,"processedRowsPerSecond":1.5,
+        "durationMs":{"triggerExecution":2000},
+        "sources":[{"endOffset":{"payments":{"0":3,"1":7}},
+                    "latestOffset":{"payments":{"0":5,"1":8}}}]
+    }))))
+    telemetry = sample_path.read_text()
+    assert "sentinel_spark_batch_duration_seconds 2.0" in telemetry
+    assert "sentinel_kafka_offsets_behind_at_batch_end 3" in telemetry
     inbox = root/"input"
     inbox.mkdir()
     schema = "event_time TIMESTAMP, broker_time TIMESTAMP, method STRING, invalid_reason STRING"

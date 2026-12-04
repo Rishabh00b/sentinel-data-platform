@@ -67,7 +67,7 @@ The connector uses an initial snapshot followed by pgoutput changes. Connector c
 Start the API and simulator, install streamlit==1.45.1 and pandas==2.2.3, then run streamlit run sentinel/dashboard.py. The overview shows payment count, INR volume and rule alerts by method. The analytics profile serves these totals from ClickHouse. The light profile reads the operational database.
 
 ## Monitor ingestion
-Set GRAFANA_PASSWORD, then run docker compose -f compose.yaml -f compose.monitor.yaml up -d. Open Grafana on localhost:3000 and use Explore with the provisioned Prometheus source. Query sentinel_stored_payments to inspect the database count or up{job="sentinel-api"} for scrape health. Prometheus retains two days of samples subject to a 256 MB size limit.
+Set GRAFANA_PASSWORD, then create the state/telemetry directory before running docker compose -f compose.yaml -f compose.monitor.yaml up -d. Open Grafana on localhost:3000 and use Explore with the provisioned Prometheus source. Query sentinel_stored_payments to inspect the database count or up{job="sentinel-api"} for scrape health. Prometheus retains two days of samples subject to a 256 MB size limit.
 
 To exercise input faults, set --duplicate-probability, --invalid-probability or --delay-probability between 0 and 1. Invalid synthetic inputs should receive HTTP 422. Use --burst-size 20 to send groups of 20 with pauses determined by the requested average rate. Add --jsonl to emit an unpaced batch on stdout.
 

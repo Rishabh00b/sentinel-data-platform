@@ -31,9 +31,11 @@ class Progress(StreamingQueryListener):
             "spark_batch_input_rows": progress["numInputRows"],
             "spark_input_rows_per_second": progress["inputRowsPerSecond"],
             "spark_processed_rows_per_second": progress["processedRowsPerSecond"],
-            "spark_batch_duration_seconds": progress["batchDuration"] / 1000,
             "spark_last_progress_timestamp_seconds": datetime.now(timezone.utc).timestamp(),
         }
+        duration = progress.get("durationMs", {}).get("triggerExecution")
+        if duration is not None:
+            values["spark_batch_duration_seconds"] = duration / 1000
         lag = []
         for source in progress.get("sources", []):
             ending = offsets(source.get("endOffset"))
