@@ -1,0 +1,49 @@
+{
+  "source": "Owner-executed Windows 11 / Ubuntu WSL2 terminal results supplied by the repository owner and transcribed here. Original local JSON files were not read by the release reviewer.",
+  "tested_commit": "f410bda343dc88712d498d99bd6a36dd6ad9b84d",
+  "storage_profile": "filesystem-backed Iceberg",
+  "visibility_poll_seconds": 0.25,
+  "original_local_path": "state/windows-profile.json",
+  "offered_duration_seconds": 180,
+  "target_requests_per_second": 100,
+  "concurrency": 32,
+  "payments": 18000,
+  "reconciled_unique_ids": 18000,
+  "api_requests_per_second": 99.92810901310007,
+  "pipeline_visible_per_second": 96.04215812328378,
+  "api_latency_ms": {
+    "p50": 8.779,
+    "p95": 271.162,
+    "p99": 381.512
+  },
+  "visibility_latency_ms": {
+    "p50": 10318.899,
+    "p95": 14855.047,
+    "p99": 16033.58
+  },
+  "clickhouse_query_ms": {
+    "p50": 14.561,
+    "p95": 43.609,
+    "p99": 85.039
+  },
+  "reconciliation_paise": 5718021949,
+  "ingest_elapsed_seconds": 180.12949687299988,
+  "visibility_elapsed_seconds": 187.4176960589998,
+  "postgres_phase_latency_ms": {
+    "db_acquire": {
+      "p50": 0.507,
+      "p95": 26.179,
+      "p99": 85.626
+    },
+    "db_sql": {
+      "p50": 1.41,
+      "p95": 24.727,
+      "p99": 39.689
+    },
+    "db_commit": {
+      "p50": 1.882,
+      "p95": 9.912,
+      "p99": 19.311
+    }
+  }
+}
