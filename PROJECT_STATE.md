@@ -26,10 +26,10 @@
 - [Targeted workflow guide](docs/release-validation.md) describes how to reproduce the jobs in disposable Compose environments.
 
 ## Release work still open
-- Verify Windows CPU, free RAM, disk and Docker memory allocation on the target machine using scripts/hardware.ps1. Resource limits follow the supplied configuration pending measurements.
-- The 180-second hosted trials validate operation around 120 offered payments/s. Higher sustained rates and a matched-hardware tail-latency investigation remain open.
-- Complete the local release demonstration and characterize the higher API tail. Track target Windows and performance work in GitHub issues 1, 2 and 4.
-- Keep the repository private during validation. Publication requires owner approval.
+- Optional Windows connector restart from saved offsets and replication lag remain unverified. Track in issue 1.
+- Higher sustained rates and matched-hardware investigation of the API tail remain open in issue 2.
+- Optional Windows monitoring and Grafana validation remain open in issue 4. The Windows filesystem acceptance is complete.
+- The repository remains private. Public visibility requires separate owner approval.
 
 See README.md, docs/traceability.md, docs/windows.md and docs/interview-questions.md for setup, traceability and 100 interview exercises.
 
@@ -39,4 +39,11 @@ See README.md, docs/traceability.md, docs/windows.md and docs/interview-question
 - The optimized ingress returns a newly inserted payment directly and writes related PostgreSQL records in one statement in the same transaction. Timings separate acquisition, SQL and commit. Spark reuses bounded decoded and canonical data, limits Gold source reads to affected event time ranges and keeps durable Iceberg checkpoints and replay keys intact.
 - [Tuned portfolio CI](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47260519073) passed the 15 application tests, forced S3-backed serving outage/recovery and replay, four ClickHouse entity assertions, and six live Streamlit captures. The forced restart took 29 seconds including driver startup. Legacy payments derive customers from account; legacy merchant and device fields may be absent.
 - The same hosted revision audited resolved Python requirements after upgrading Streamlit and Pillow, with no known vulnerabilities reported. The reachable-history check scanned 256 blobs with zero pattern findings. The scan covers common token and key formats and restricted dataset extensions or headers. The Python audit does not cover Maven packages or container images.
-- [Performance details](docs/performance.md), [six captured pages](docs/screenshots.md), [copyable Windows commands](docs/windows.md), and [v1.0.0 candidate notes and resume bullets](docs/release-v1.md) are included. A release tag remains pending the Windows target run and release review.
+- [Performance details](docs/performance.md), [six captured pages](docs/screenshots.md), [copyable Windows commands](docs/windows.md), and [v1.0.0 candidate notes and resume bullets](docs/release-v1.md) are included. The Windows target run is recorded below.
+
+## Windows acceptance for v1.0.0
+
+- The owner tested application commit `f410bda` on Windows 11 and Ubuntu WSL2 with filesystem-backed Iceberg, with 15 application tests passing. The hosted run remains the evidence for S3 replay and observability.
+- The local sustained run reconciled 18,000 synthetic payments and 5,718,021,949 paise at 99.93 HTTP payments/s and 96.04 visible payments/s. The smoke reconciled 600 payments. The supplied screenshot corroborates the combined count of 18,620 and total of ₹58,651,261.99.
+- [Local environment](reports/windows-environment.json), [smoke JSON](reports/windows-smoke.json), and [sustained JSON](reports/windows-profile.json) transcribe owner-supplied terminal results. The independently run release workspace suite also passed 15 application tests.
+- [v1.0.0 acceptance and notes](docs/release-v1.md). Documentation and report changes after `f410bda` do not alter the tested application.
