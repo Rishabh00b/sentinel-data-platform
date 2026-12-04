@@ -1,11 +1,13 @@
 """Capture each page after it renders actual hosted fixture data."""
-import json
+from urllib.request import urlopen
+import re
 from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 output = Path("dashboard-screenshots")
 output.mkdir(exist_ok=True)
-fixture = json.loads(Path("state/telemetry/fixture.json").read_text())
+metrics = urlopen("http://127.0.0.1:8000/metrics").read().decode()
+count = int(re.search(r"^sentinel_stored_payments (\d+)$", metrics, re.M)[1])
 with sync_playwright() as driver:
     browser = driver.chromium.launch(channel="chrome",headless=True)
     page = browser.new_page(viewport={"width":1440,"height":1000},device_scale_factor=1)
@@ -19,18 +21,25 @@ with sync_playwright() as driver:
     expect(page.get_by_role("heading",name="Payment overview")).to_be_visible(timeout=30000)
     save("01-overview",page.get_by_test_id("stVegaLiteChart").first)
     view("Account activity")
-    field = page.get_by_role("textbox",name="Synthetic account ID")
-    field.fill(fixture["account"])
-    field.press("Enter")
     save("02-account",page.get_by_test_id("stDataFrame").first)
-    view("Investigate payment")
-    field = page.get_by_role("textbox",name="Payment UUID")
-    field.fill(fixture["id"])
-    field.press("Enter")
+    payment = page.get_by_test_id("stSelectbox").last.inner_text()
+    uuid = re.search(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", payment)[0]
+    page.get_by_role("button", name="Investigate selected payment").click()
+    expect(page.get_by_role("heading",name="Investigate payment",exact=True)).to_be_visible()
+    expect(page.get_by_test_id("stSelectbox").last).to_contain_text(uuid)
     save("03-investigation",page.get_by_text("Review history",exact=True))
+    page.get_by_role("button",name="View account activity").click()
+    expect(page.get_by_test_id("stSelectbox").last).to_contain_text(uuid)
+    field = page.get_by_role("combobox").first
+    field.fill("no-such-synthetic-account")
+    field.press("Enter")
+    expect(page.get_by_text("No ledger payments found",exact=False)).to_be_visible()
     view("Business analytics")
     save("04-business",page.get_by_test_id("stVegaLiteChart").first)
     view("Engineering health")
+    expect(page.get_by_test_id("stMetricValue").nth(1)).to_have_text(f"{count:,}")
+    if "sentinel_spark_batch_duration_seconds" not in metrics:
+        expect(page.get_by_text("To see Spark samples",exact=False)).to_be_visible()
     save("05-health",page.get_by_text("Spark rows per second",exact=True))
     view("Historical model")
     expect(page.get_by_test_id("stMetricValue").first).to_have_text("2,641")
