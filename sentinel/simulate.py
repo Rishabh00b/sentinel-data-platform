@@ -43,6 +43,7 @@ def main():
     parser.add_argument("--delay-probability", type=float, default=0)
     parser.add_argument("--burst-size", type=int, default=1)
     parser.add_argument("--jsonl", action="store_true", help="Write a historical batch to stdout")
+    parser.add_argument("--with-entities", action="store_true")
     args = parser.parse_args()
     probabilities = [args.duplicate_probability, args.invalid_probability, args.delay_probability]
     if not all(0 <= value <= 1 for value in probabilities) or args.burst_size < 1:
@@ -54,6 +55,9 @@ def main():
         sent = 0
         while args.count == 0 or sent < args.count:
             event = next(sequence)
+            if args.with_entities:
+                suffix = UUID(event["id"]).int
+                event.update(merchant=f"M{suffix % 150}", device=f"{event['account']}-D{suffix % 3}")
             if args.jsonl:
                 print(json.dumps(event))
             else:

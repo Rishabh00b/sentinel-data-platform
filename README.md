@@ -68,10 +68,13 @@ bash scripts/stream-local.sh
 Stop the driver with Ctrl+C and restart with the same paths to resume. Use a unique checkpoint per source deployment. Set SPARK_AVAILABLE_NOW=1 for a bounded replay or catch-up. Keep the driver offline while replaying into the same development sinks.
 
 ## Local S3 lake profile
-Set distinct local AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY and LAKE_CATALOG_PASSWORD values. Start `docker compose -f compose.lake.yaml up -d` and create the local `sentinel` bucket with an S3 client pointed at `http://localhost:9000`. Export `ICEBERG_WAREHOUSE=s3://sentinel/warehouse` before starting Spark. The runner selects PostgreSQL JDBC catalog metadata and Iceberg S3FileIO. Use fresh checkpoint and warehouse paths when switching catalog profiles. The lake test in CI includes the exact bucket creation command and a restart experiment.
+Set distinct local AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY and LAKE_CATALOG_PASSWORD values. Start `docker compose -f compose.lake.yaml up -d` to start SeaweedFS and provision the local `sentinel` bucket at `http://localhost:9000`. Export `ICEBERG_WAREHOUSE=s3://sentinel/warehouse` before starting Spark. The runner selects PostgreSQL JDBC catalog metadata and Iceberg S3FileIO. Use fresh checkpoint and warehouse paths when switching catalog profiles. The lake test in CI includes a restart experiment.
 
 With the analytics overlay enabled, the dashboard's overview reads the ClickHouse payment view. The light profile reads the operational store. An unavailable ClickHouse endpoint returns HTTP 503 until serving recovers.
 
 The monitoring overlay provisions a Grafana Streaming dashboard. Set `SENTINEL_SPARK_METRICS=$PWD/state/telemetry/spark.prom` in the Spark shell to publish real microbatch progress to Prometheus through the API container. The live panel for Kafka offset lag samples progress at batch boundaries. Use a separate checkpoint with the watermarked event-time query in [the Spark guide](docs/spark.md).
 
 Run `python -m scripts.compare_models /path/to/archive.zip` for Logistic Regression and Random Forest with and without the balance equality feature. The script supports optional XGBoost when installed. The checked-in report records actual held-out scores.
+
+## Measure the running pipeline
+With the CDC, Spark and ClickHouse services running, execute `python -m scripts.benchmark_stream --count 1000 --rate 100 --output reports/stream-run.json`. To increase the offered rate, repeat with 500 and 1,000 requests per second and record achieved throughput separately. The tool checks each payment ID and amount in ClickHouse and measures HTTP response latency, ClickHouse query time and observed payment visibility. Visibility has a polling interval of 250 ms. Stop each load run before changing thresholds. Use `docker stats --no-stream` and the Spark progress metrics to record resource usage and lag.

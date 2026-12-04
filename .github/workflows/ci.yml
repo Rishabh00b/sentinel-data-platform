@@ -57,6 +57,23 @@ jobs:
           SPARK_AVAILABLE_NOW: '1'
           CLICKHOUSE_URL: http://localhost:8123
         run: bash tests/stream_recovery.sh
+      - name: Benchmark the running pipeline
+        env:
+          KAFKA_BOOTSTRAP: localhost:19092
+          SPARK_CHECKPOINT: file:///tmp/capture-checkpoint
+          ICEBERG_WAREHOUSE: file:///tmp/capture-warehouse
+          CLICKHOUSE_URL: http://localhost:8123
+          SENTINEL_SPARK_METRICS: /tmp/stream-metrics.prom
+        run: |
+          bash scripts/stream-local.sh > /tmp/benchmark-spark.log 2>&1 &
+          stream=$!
+          trap 'kill "$stream" 2>/dev/null || true' EXIT
+          python -m scripts.benchmark_stream --count 100 --rate 100 --output /tmp/stream-benchmark.json
+          cat /tmp/stream-metrics.prom
+          docker stats --no-stream --format 'table {{.Name}}	{{.CPUPerc}}	{{.MemUsage}}'
+      - if: failure()
+        run: |
+          test ! -f /tmp/benchmark-spark.log || tail -n 150 /tmp/benchmark-spark.log
       - if: failure()
         run: docker compose logs --tail=100 kafka connect
       - if: always()
@@ -101,16 +118,25 @@ jobs:
         with:
           java-version: '17'
           distribution: temurin
-      - run: pip install pyspark==3.5.6 boto3==1.38.23
+      - run: pip install pyspark==3.5.6
       - run: docker compose up -d
-      - run: curl --retry 30 --retry-all-errors --retry-delay 2 -fsS http://localhost:9000/minio/health/live
-      - run: python -c "import boto3; boto3.client('s3',endpoint_url='http://localhost:9000').create_bucket(Bucket='sentinel')"
+      - run: sh -ec 'for i in $(seq 1 45); do if curl -sS -o /dev/null http://localhost:9000/; then exit 0; fi; sleep 2; done; exit 1'
       - run: bash scripts/stream-local.sh tests/lake_runtime.py seed
       - run: docker compose restart
-      - run: curl --retry 30 --retry-all-errors --retry-delay 2 -fsS http://localhost:9000/minio/health/live
+      - run: sh -ec 'for i in $(seq 1 45); do if curl -sS -o /dev/null http://localhost:9000/; then exit 0; fi; sleep 2; done; exit 1'
       - run: docker compose exec -T lake-catalog sh -ec 'until pg_isready -U lake; do sleep 1; done'
       - run: bash scripts/stream-local.sh tests/lake_runtime.py verify
       - if: failure()
         run: docker compose logs --tail=100
       - if: always()
         run: docker compose down -v
+  repository-hygiene:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python scripts/release_scan.py

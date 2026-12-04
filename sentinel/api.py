@@ -11,10 +11,11 @@ from uuid import UUID
 import httpx
 
 from fastapi import Depends, FastAPI, HTTPException, Query
-from pydantic import AwareDatetime, BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
 from sentinel.access import authorize
 from sentinel.analytics import payment_overview
+from sentinel.dimensions import DDL, register
 
 app = FastAPI(title="Sentinel", version="0.1.0")
 
@@ -24,6 +25,14 @@ class Transaction(BaseModel, extra="forbid"):
     method: Literal["UPI", "CARD", "WALLET", "TRANSFER"]
     amount_paise: int = Field(gt=0, le=10**12, strict=True)
     occurred_at: AwareDatetime
+    merchant: str | None = Field(default=None, pattern=r"^M[0-9]{1,12}$")
+    device: str | None = Field(default=None, pattern=r"^A[0-9]{1,12}-D[0-9]{1,3}$")
+
+    @model_validator(mode="after")
+    def device_belongs_to_account(self):
+        if self.device and self.device.split("-",1)[0] != self.account:
+            raise ValueError("Device must belong to the payment account")
+        return self
 
 def connect():
     if os.getenv("DATABASE_URL"):
@@ -40,13 +49,19 @@ def connect():
                 (id TEXT PRIMARY KEY, transaction_id TEXT NOT NULL REFERENCES transactions(id),
                  decision TEXT NOT NULL, note TEXT NOT NULL, recorded_at TEXT NOT NULL)""")
     db.execute("CREATE INDEX IF NOT EXISTS review_timeline ON reviews(transaction_id,recorded_at,id)")
+    for statement in DDL:
+        db.execute(statement)
     return db
 
 def assess(event):
     reasons = []
     if event.amount_paise >= 10000000:
         reasons.append({"rule":"large_amount", "reason":"Amount is at least INR 100,000"})
-    return dict(version="1", score=70 if reasons else 0, reasons=reasons,
+    score = 70 if reasons else 0
+    if event.method == "TRANSFER" and event.amount_paise >= 5000000:
+        reasons.append({"rule":"large_transfer", "reason":"Bank transfer of at least INR 50,000"})
+        score = min(100,score + 30)
+    return dict(version="2", score=score, reasons=reasons,
                 assessed_at=datetime.now(timezone.utc).isoformat())
 
 def decode(row):
@@ -55,7 +70,7 @@ def decode(row):
 @app.post("/transactions", dependencies=[Depends(authorize)])
 def submit(event: Transaction):
     event.occurred_at = event.occurred_at.astimezone(timezone.utc)
-    payload = event.model_dump_json()
+    payload = event.model_dump_json(exclude_none=True)
     with closing(connect()) as db, db:
         db.execute("""INSERT INTO transactions VALUES (?,?,?,?)
                    ON CONFLICT(id) DO NOTHING""",
@@ -63,6 +78,7 @@ def submit(event: Transaction):
         row = db.execute("SELECT * FROM transactions WHERE id=?", (str(event.id),)).fetchone()
         if row["payload"] != payload:
             raise HTTPException(409, "Transaction ID already has a different payload")
+        register(db, event)
         return decode(row)
 
 @app.get("/transactions/{event_id}", dependencies=[Depends(authorize)])
@@ -152,3 +168,14 @@ def review_history(event_id: UUID, limit: int = Query(50, ge=1, le=200)):
         return [dict(row) for row in db.execute(
             "SELECT * FROM reviews WHERE transaction_id=? ORDER BY recorded_at DESC,id DESC LIMIT ?",
             (str(event_id),limit))]
+
+
+@app.get("/analytics/entities", dependencies=[Depends(authorize)])
+def entity_counts(group: Literal["customer","merchant"] = "merchant", limit: int = Query(20,ge=1,le=100)):
+    dimension = "a.customer_id" if group == "customer" else "p.merchant_id"
+    with closing(connect()) as db:
+        return [dict(row) for row in db.execute(
+            f"""SELECT {dimension} AS entity, count(*) AS payments
+                FROM payment_entities p JOIN accounts a ON a.id=p.account_id
+                WHERE {dimension} IS NOT NULL GROUP BY 1
+                ORDER BY payments DESC,entity LIMIT ?""",(limit,))]

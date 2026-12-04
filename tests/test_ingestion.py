@@ -39,6 +39,7 @@ class Ingestion(unittest.TestCase):
 
     def test_scoring_boundary(self):
         self.event["amount_paise"] = 10000000
+        self.event["method"] = "UPI"
         self.assertEqual(self.post().json()["assessment"]["score"],70)
         self.assertEqual(self.client.get("/transactions/"+self.event["id"]).status_code,200)
 
@@ -95,3 +96,17 @@ class Ingestion(unittest.TestCase):
         with patch.dict(os.environ,SENTINEL_ANALYTICS_URL="http://clickhouse:8123"):
             with patch("sentinel.api.payment_overview",side_effect=httpx.ConnectError("offline")):
                 self.assertEqual(self.client.get("/analytics/overview").status_code,503)
+
+    def test_entity_enrichment_is_idempotent(self):
+        self.event.update(merchant="M12",device=self.event["account"]+"-D0")
+        self.assertEqual(self.post().status_code,200)
+        self.assertEqual(self.post().status_code,200)
+        self.assertEqual(self.client.get("/analytics/entities").json(),
+                         [{"entity":"M12","payments":1}])
+        customer = f"C{int(self.event['account'][1:])//2}"
+        self.assertEqual(self.client.get("/analytics/entities?group=customer").json(),
+                         [{"entity":customer,"payments":1}])
+
+    def test_device_must_match_payment_account(self):
+        self.event["device"]="A999999-D0"
+        self.assertEqual(self.post().status_code,422)
