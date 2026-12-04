@@ -1,5 +1,6 @@
 """Spark 3.5 CDC consumer. Raw, invalid, and deduplicated records share one Iceberg log."""
 import os
+import time
 from pyspark.sql import SparkSession, functions as F
 from lake_tables import initialize, publish
 
@@ -43,6 +44,7 @@ def run():
     checked = read_capture(spark)
 
     def persist(batch, batch_id):
+        started = time.monotonic()
         batch.createOrReplaceTempView("incoming_capture")
         batch.sparkSession.sql("""MERGE INTO lake.sentinel.capture t USING incoming_capture s
             ON t.topic=s.topic AND t.partition=s.partition AND t.offset=s.offset
@@ -59,7 +61,7 @@ def run():
             send(canonical.toLocalIterator(), os.environ["CLICKHOUSE_URL"], os.environ["CLICKHOUSE_PASSWORD"])
         if metrics_path:
             from telemetry import committed_batch
-            committed_batch(metrics_path,batch)
+            committed_batch(metrics_path,batch,started)
 
 
     writer = (checked.writeStream.foreachBatch(persist)

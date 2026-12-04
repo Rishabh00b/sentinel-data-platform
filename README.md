@@ -22,7 +22,7 @@ flowchart TD
 |---|---|
 | Recovery after interrupted serving | [Replay and exact aggregate checks](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47250268537) |
 | Local S3-backed Iceberg | [Restart, schema, time travel and compaction run](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47251209149) |
-| Live dashboard and offline evaluation views | [Genuine screenshot artifact](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47251764184/artifacts/15803510587) |
+| Live dashboard and offline evaluation views | [Genuine screenshot artifact](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47253554427/artifacts/15801399457) |
 | 100-payment pipeline smoke benchmark | [Recorded measurements](reports/stream-benchmark-ci.json) |
 | Historical feature comparison | [Chronological model comparison](reports/model_comparison.json) |
 

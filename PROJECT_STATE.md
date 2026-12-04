@@ -6,8 +6,9 @@
 - [Spark and lakehouse CI](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47252097545) passed a watermarked late-arrival fixture and S3-backed restart, Parquet persistence, schema evolution, time travel, compaction and snapshot expiration. The capture job in that run subsequently exposed a telemetry JSON error.
 - [Browser screenshots](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47251764184/artifacts/15803510587) show the live overview and historical model dashboard rendered by Streamlit with real inputs.
 - The full historical PaySim scan covered 6,362,620 rows. Logistic Regression, Random Forest and CPU XGBoost used the same temporal holdout. Removing balance equality produced average precision of 0.578592, 0.876094 and 0.951953 respectively. See reports/model_comparison.json.
-- A hosted cold-start run reconciled all 100 payments and 9,321,946 paise with an offered load of 100 requests/s. Actual API throughput was 83.22/s. Effective full-path visibility averaged 3.39/s with p95 29.37 s. A separate restart run recovered the interrupted batch in 27 seconds, including the new Spark process startup. The SQLite benchmark is separate.
-- The reachable-blob scanner reported zero findings on hosted CI. Its patterns cover common secret formats and restricted dataset filenames or headers. Release review still needs human inspection.
+- [Hosted capture and benchmark](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47253225131/job/144773980043) reconciled all 100 payments and 23,359,789 paise. Offered load was 100 requests/s and actual HTTP throughput was 100.16/s. Effective cold-start visibility was 4.52/s with p95 22.04 s. The forced restart took 21 s including driver startup. These are finite samples. See reports/stream-benchmark-ci.json.
+- [Prometheus and Grafana CI](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47253554427/job/144775076561) passed payment and resource scraping and dashboard provisioning.
+- The [reachable-blob scanner](https://github.com/Rishabh00b/sentinel-data-platform/actions/runs/47253554427/job/144775076794) scanned 201 blobs with zero findings. It covers common secret formats and restricted dataset filenames or headers. Release review still needs human inspection.
 
 ## Operational details
 - PostgreSQL is the payment authority. ClickHouse serves the overview in the analytics profile. Entity rankings use operational relationships.
@@ -15,7 +16,7 @@
 - The financial Gold table accepts late corrections. The separate health stream uses a 15-minute watermark and counts broker observations.
 - Local object storage uses SeaweedFS with Iceberg S3FileIO and PostgreSQL JDBC catalog metadata. Filesystem-backed capture and S3 storage behavior have separate CI jobs.
 - The dashboard exposes six views. Grafana gets live Prometheus metrics through the monitoring overlay. CPU and memory come from the optional host-side Docker sampler.
-- The Spark exporter uses the Spark 3.5 durationMs.triggerExecution field. The host creates the read-only API metrics mount before Docker starts.
+- The Spark exporter uses durationMs.triggerExecution. Spark scan counts include callback rereads. The throughput panel uses committed observations divided by microbatch processing time. The host creates the read-only API metrics mount before Docker starts.
 
 ## Release work still open
 - Verify Windows CPU, free RAM, disk and Docker memory allocation on the target machine using scripts/hardware.ps1. Resource limits follow the supplied configuration pending measurements.

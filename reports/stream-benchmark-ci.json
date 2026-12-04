@@ -1,14 +1,20 @@
 {
-  "source_run": 47251209149,
+  "source_run": 47253225131,
+  "source_job": 144773980043,
   "scope": "100-payment cold Spark driver catch-up on GitHub-hosted Ubuntu, 250 ms visibility polling",
   "payments": 100,
   "target_requests_per_second": 100.0,
-  "api_requests_per_second": 83.22458155329642,
-  "pipeline_visible_per_second": 3.3947653284271486,
-  "api_latency_ms": {"p50": 144.416, "p95": 293.124, "p99": 564.752},
-  "visibility_latency_ms": {"p50": 28894.339, "p95": 29372.885, "p99": 29376.419},
-  "clickhouse_query_ms": {"p50": 10.298, "p95": 17.429, "p99": 62.261},
-  "reconciliation_paise": 9321946,
+  "api_requests_per_second": 100.16497010311932,
+  "pipeline_visible_per_second": 4.521753179907238,
+  "api_latency_ms": {"p50": 7.346, "p95": 105.87, "p99": 113.017},
+  "visibility_latency_ms": {"p50": 21614.711, "p95": 22042.516, "p99": 22043.722},
+  "clickhouse_query_ms": {"p50": 7.583, "p95": 13.703, "p99": 17.494},
+  "reconciliation_paise": 23359789,
   "reconciled_unique_ids": 100,
-  "job_result": "reconciled all benchmark rows. A subsequent scrape-file read failed before metrics were flushed."
+  "recovery_wallclock_seconds": 21,
+  "spark_trigger_seconds": 15.414,
+  "kafka_offsets_behind_at_batch_end": 0,
+  "compose_memory_mib_post_run": {
+    "connect": 376.2, "kafka": 384, "api": 56.43, "postgresql": 43.23, "clickhouse": 281
+  }
 }

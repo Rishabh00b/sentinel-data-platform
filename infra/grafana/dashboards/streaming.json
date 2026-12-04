@@ -79,7 +79,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sentinel_spark_processed_rows_per_second"
+          "expr": "sentinel_spark_processed_observations_per_second"
         }
       ],
       "fieldConfig": {

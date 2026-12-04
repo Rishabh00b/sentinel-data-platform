@@ -47,7 +47,7 @@ def engineering():
         "sentinel_stored_payments": "Committed payments",
         "sentinel_kafka_offsets_behind_at_batch_end": "Offsets behind",
         "sentinel_spark_batch_duration_seconds": "Batch duration · s",
-        "sentinel_spark_processed_rows_per_second": "Spark rows per second",
+        "sentinel_spark_processed_observations_per_second": "Spark rows per second",
     }
     for col,(key,title) in zip(st.columns(len(series)),series.items()):
         value = selected.get(key)

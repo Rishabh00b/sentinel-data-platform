@@ -83,6 +83,8 @@ jobs:
           trap 'kill "$stream" 2>/dev/null || true' EXIT
           python -m scripts.benchmark_stream --count 100 --rate 100 --output /tmp/stream-benchmark.json
           for i in $(seq 1 15); do if [ -s /tmp/stream-metrics.prom ] && [ -s /tmp/stream-metrics.batch.prom ]; then break; fi; sleep 1; done
+          grep -x "sentinel_batch_valid_observations 100" /tmp/stream-metrics.batch.prom
+          grep "^sentinel_spark_processed_observations_per_second " /tmp/stream-metrics.batch.prom
           cat /tmp/stream-metrics.batch.prom
           cat /tmp/stream-metrics.prom
           docker stats --no-stream --format 'table {{.Name}}	{{.CPUPerc}}	{{.MemUsage}}'
