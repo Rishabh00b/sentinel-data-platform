@@ -33,9 +33,10 @@ def run():
         event_time TIMESTAMP, score INT, invalid_reason STRING)
         USING iceberg PARTITIONED BY (days(broker_time))""")
     initialize(spark)
-    if os.getenv("SENTINEL_SPARK_METRICS"):
+    metrics_path = os.getenv("SENTINEL_SPARK_METRICS")
+    if metrics_path:
         from telemetry import Progress
-        spark.streams.addListener(Progress(os.environ["SENTINEL_SPARK_METRICS"]))
+        spark.streams.addListener(Progress(metrics_path))
     checked = read_capture(spark)
 
     def persist(batch, batch_id):
@@ -53,6 +54,9 @@ def run():
         if os.getenv("CLICKHOUSE_URL"):
             from serving import send
             send(canonical.toLocalIterator(), os.environ["CLICKHOUSE_URL"], os.environ["CLICKHOUSE_PASSWORD"])
+        if metrics_path:
+            from telemetry import committed_batch
+            committed_batch(metrics_path,batch)
 
 
     writer = (checked.writeStream.foreachBatch(persist)

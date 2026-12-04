@@ -131,10 +131,11 @@ def metrics():
     spark_path = os.getenv("SENTINEL_SPARK_METRICS")
     spark_metrics = ""
     if spark_path:
-        try:
-            spark_metrics = Path(spark_path).read_text(encoding="ascii")
-        except FileNotFoundError:
-            pass
+        for path in (Path(spark_path), Path(spark_path).with_suffix(".batch.prom")):
+            try:
+                spark_metrics += path.read_text(encoding="ascii")
+            except FileNotFoundError:
+                pass
     return PlainTextResponse(
         "# HELP sentinel_stored_payments Number of committed payments.\n"
         "# TYPE sentinel_stored_payments gauge\n"

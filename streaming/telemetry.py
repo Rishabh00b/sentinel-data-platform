@@ -41,7 +41,24 @@ class Progress(StreamingQueryListener):
             lag.extend(max(0, latest[key]-end) for key,end in ending.items() if key in latest)
         if lag:
             values["kafka_offsets_behind_at_batch_end"] = sum(lag)
-        content = "".join(f"sentinel_{name} {value}\n" for name,value in values.items())
-        temporary = self.destination.with_suffix(".tmp")
-        temporary.write_text(content,encoding="ascii")
-        temporary.replace(self.destination)
+        write_samples(self.destination,values)
+
+def write_samples(destination, values):
+    content = "".join(f"sentinel_{name} {value}\n" for name,value in values.items())
+    temporary = destination.with_suffix(".tmp")
+    temporary.write_text(content,encoding="ascii")
+    temporary.replace(destination)
+
+def committed_batch(destination, batch):
+    row = batch.selectExpr(
+        "count_if(invalid_reason IS NOT NULL) AS invalid",
+        "count_if(invalid_reason IS NULL) AS valid",
+        "max(CASE WHEN invalid_reason IS NULL THEN unix_timestamp(broker_time) END) AS latest",
+        "percentile_approx(CASE WHEN invalid_reason IS NULL THEN unix_timestamp(broker_time) END, 0.05) AS oldest"
+    ).first()
+    values = {"batch_valid_observations":row.valid,"batch_dead_letter_observations":row.invalid}
+    now = datetime.now(timezone.utc).timestamp()
+    if row.latest is not None:
+        values["last_processed_broker_timestamp_seconds"] = row.latest
+        values["batch_broker_to_sink_p95_seconds"] = max(0, now-row.oldest)
+    write_samples(Path(destination).with_suffix(".batch.prom"),values)

@@ -36,6 +36,7 @@ jobs:
         run: docker compose logs && docker compose down -v
   capture:
     runs-on: ubuntu-latest
+    timeout-minutes: 18
     env:
       SENTINEL_PASSWORD: ephemeral_ci_database
       COMPOSE_FILE: compose.yaml:compose.stream.yaml:compose.analytics.yaml
@@ -81,6 +82,8 @@ jobs:
           stream=$!
           trap 'kill "$stream" 2>/dev/null || true' EXIT
           python -m scripts.benchmark_stream --count 100 --rate 100 --output /tmp/stream-benchmark.json
+          for i in $(seq 1 15); do if [ -s /tmp/stream-metrics.prom ] && [ -s /tmp/stream-metrics.batch.prom ]; then break; fi; sleep 1; done
+          cat /tmp/stream-metrics.batch.prom
           cat /tmp/stream-metrics.prom
           docker stats --no-stream --format 'table {{.Name}}	{{.CPUPerc}}	{{.MemUsage}}'
       - if: failure()
@@ -110,6 +113,11 @@ jobs:
             --conf spark.sql.catalog.lake=org.apache.iceberg.spark.SparkCatalog \
             --conf spark.sql.catalog.lake.type=hadoop \
             --conf spark.sql.catalog.lake.warehouse=file:///tmp/sentinel-warehouse tests/spark_runtime.py
+      - name: Verify event-time acceptance and watermark discard
+        env:
+          SPARK_CHECKPOINT: file:///tmp/window-probe-checkpoint
+          ICEBERG_WAREHOUSE: file:///tmp/window-probe-warehouse
+        run: bash scripts/stream-local.sh tests/event_time_runtime.py
   lake:
     runs-on: ubuntu-latest
     timeout-minutes: 15

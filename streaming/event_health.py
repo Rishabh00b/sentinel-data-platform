@@ -4,6 +4,15 @@ from pyspark.sql import SparkSession, functions as F
 
 from process import read_capture
 
+def watermarked_counts(events):
+    # A malformed future timestamp must not advance the operational watermark.
+    timely = events.where(
+        "invalid_reason IS NULL AND event_time <= broker_time + INTERVAL 5 MINUTES")
+    return (timely.withWatermark("event_time","15 minutes")
+            .groupBy(F.window("event_time","5 minutes"),"method")
+            .count().selectExpr("window.start AS window_start","window.end AS window_end",
+                                "method","count AS valid_envelopes"))
+
 def run():
     spark = SparkSession.builder.appName("SentinelEventTimeHealth").getOrCreate()
     spark.conf.set("spark.sql.session.timeZone","UTC")
@@ -12,13 +21,7 @@ def run():
         window_start TIMESTAMP, window_end TIMESTAMP, method STRING,
         valid_envelopes BIGINT)
         USING iceberg PARTITIONED BY (days(window_start))""")
-    # Protect the watermark from an input timestamp far ahead of its broker time.
-    timely = read_capture(spark).where(
-        "invalid_reason IS NULL AND event_time <= broker_time + INTERVAL 5 MINUTES")
-    counts = (timely.withWatermark("event_time","15 minutes")
-              .groupBy(F.window("event_time","5 minutes"),"method")
-              .count().selectExpr("window.start AS window_start","window.end AS window_end",
-                                  "method","count AS valid_envelopes"))
+    counts = watermarked_counts(read_capture(spark))
 
     def save(batch, batch_id):
         batch.createOrReplaceTempView("finalized_health_windows")

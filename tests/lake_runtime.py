@@ -26,4 +26,11 @@ else:
         options => map('min-input-files','2','rewrite-all','true'))""").collect()
     assert spark.sql(f"SELECT count(*) FROM {table}.files").first()[0] == 2
     assert spark.sql(f"SELECT sum(paise) FROM {table}").first()[0] == 306
+    partitions = {row.partition.day for row in spark.sql(f"SELECT partition FROM {table}.partitions").collect()}
+    assert len(partitions) == 2, partitions
+    spark.sql("""CALL lake.system.expire_snapshots(
+        table => 'sentinel.storage_probe', older_than => TIMESTAMP '2099-01-01 00:00:00',
+        retain_last => 2)""").collect()
+    assert spark.sql(f"SELECT count(*) FROM {table}.snapshots").first()[0] == 2
+    assert spark.sql(f"SELECT sum(paise) FROM {table}").first()[0] == 306
 spark.stop()
