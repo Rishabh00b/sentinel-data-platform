@@ -1,0 +1,32 @@
+{
+  "source": "Owner-executed Windows 11 / Ubuntu WSL2 terminal results supplied by the repository owner and transcribed here. Original local JSON files were not read by the release reviewer.",
+  "tested_commit": "f410bda343dc88712d498d99bd6a36dd6ad9b84d",
+  "storage_profile": "filesystem-backed Iceberg",
+  "visibility_poll_seconds": 0.25,
+  "original_local_path": "state/windows-smoke.json",
+  "offered_duration_seconds": 30,
+  "target_requests_per_second": 20,
+  "concurrency": 8,
+  "payments": 600,
+  "reconciled_unique_ids": 600,
+  "api_requests_per_second": 20.02817055787263,
+  "pipeline_visible_per_second": 15.969767408039656,
+  "api_latency_ms": {
+    "p50": 7.487,
+    "p95": 15.065,
+    "p99": 17.779
+  },
+  "visibility_latency_ms": {
+    "p50": 9867.373,
+    "p95": 14421.386,
+    "p99": 15021.436
+  },
+  "clickhouse_query_ms": {
+    "p50": 6.312,
+    "p95": 16.227,
+    "p99": 19.861
+  },
+  "reconciliation_paise": 145340627,
+  "ingest_elapsed_seconds": 29.957803598000282,
+  "visibility_elapsed_seconds": 37.570991778999996
+}
