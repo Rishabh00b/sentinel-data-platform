@@ -9,8 +9,8 @@
 | 6 Fraud intelligence | Explainable static rules, PaySim temporal baseline and feature removal, Random Forest comparison | Measured reports include precision, recall, F1, average precision and false positives. XGBoost optional. |
 | 7 Performance | Live HTTP and ClickHouse benchmark, recovery timing, separate SQLite benchmark | Three-minute 120/s offered runs reconcile 21,600 payments per trial. Higher sustained operating rates remain unmeasured. |
 | 8 Tests and CI | Local application tests, Spark runtime, data quality/recovery, object storage, browser and hygiene jobs | See CI for exact job results. A standalone large-load job remains optional. |
-| 9 Deployment | Local Compose profiles, WSL2 guide, hardware measurement script | Windows target measurements remain pending. |
-| 10 Portfolio | Private repository, README, requirements, data dictionary, decisions, real screenshots and history scan | CI artifact and history-scan logs. Release validation on target hardware remains open. |
+| 9 Deployment | Local Compose profiles, WSL2 guide, hardware measurement script | Owner ran the Windows/WSL2 filesystem profile and supplied hardware, 15 test results and two exact benchmark reconciliations. |
+| 10 Portfolio | Private repository, README, requirements, data dictionary, decisions, real screenshots and history scan | CI artifact and history-scan logs. Windows filesystem acceptance complete. Public visibility still requires owner approval. |
 | 11 Interview | 100 answers, source walkthrough, speaking scripts and debugging exercises | See docs/interview.md and docs/interview-questions.md. |
 
 ## Final optimization and portfolio acceptance
@@ -25,4 +25,14 @@
 | Refresh architecture, evidence, and limitations | README and PROJECT_STATE preserve the 11,000-payment baseline, S3 recovery and implementation history. |
 | Track issues and local execution | GitHub issues record validation status. The [Windows guide](windows.md) contains copyable installation, telemetry and demonstration commands. |
 | Source, dependency, and history review | The portfolio workflow scans reachable Git blobs and audits resolved Python requirements. JVM libraries and service images are outside that Python audit. |
-| Prepare stable release and resume | [Release candidate](release-v1.md) records outstanding acceptance and three verified resume bullets. Publication requires owner approval. |
+| Prepare stable release and resume | [Release candidate](release-v1.md) records accepted evidence and three verified resume bullets. Publication requires owner approval. |
+
+## Windows release evidence
+
+| Criterion | Status |
+|---|---|
+| Local deployment, CDC and six-service data path | Accepted from owner terminal results and dashboard demonstration. Debezium connector and task RUNNING. |
+| Local correctness and load | 15 application tests passed. 600/600 smoke and 18,000/18,000 sustained payments reconciled with exact amounts. |
+| S3 replay and monitoring | Verified on hosted Linux. The Windows acceptance did not exercise either optional profile. |
+| Local connector restart, lag and peak memory | Open or unmeasured. The resource figures describe a post-run snapshot. |
+| Portfolio release and visibility | Private release authorized after acceptance. Public visibility remains separately gated. |
