@@ -5,6 +5,17 @@ Sentinel is a payment intelligence platform for synthetic INR transactions. It p
 
 **Three-minute hosted result.** The tuned candidate reconciled **21,600 payments**, held **119.93 HTTP payments/s**, and lowered visibility p95 from **19.91 s to 17.72 s**. HTTP p95 increased from **216 ms to 323 ms**. [Full comparison and limits](docs/performance.md)
 
+## Windows 11 / WSL2 acceptance
+
+The repository owner ran the filesystem-backed Iceberg stack on a Lenovo IdeaPad Slim 3 and reported **15 passing application tests** on `f410bda`. FastAPI, PostgreSQL, Kafka, Debezium CDC, Spark, Iceberg, ClickHouse, and Streamlit were running. The initial dashboard showed 20 synthetic payments totaling ₹17,636.23. After the 600-payment smoke and 18,000-payment sustained trials, the supplied dashboard screenshot showed **18,620 payments and ₹58,651,261.99**, matching the sum of the three reported totals.
+
+| Trial | Offered payments/s | HTTP payments/s | Visible payments/s | HTTP p95 | Visibility p95 | Reconciled |
+|---|---:|---:|---:|---:|---:|---:|
+| Windows smoke, 30 s | 20 | 20.03 | 15.97 | 15.07 ms | 14.42 s | 600 / 600 |
+| Windows sustained, 180 s | 100 | 99.93 | 96.04 | 271.16 ms | 14.86 s | 18,000 / 18,000 |
+
+The sustained run reconciled **5,718,021,949 paise**. See [environment and resource snapshot](reports/windows-environment.json), [smoke results](reports/windows-smoke.json), and [sustained results](reports/windows-profile.json). These JSON files transcribe owner-supplied terminal values. Hosted S3 and monitoring validation are separate, and the Windows resource figures are post-run samples.
+
 ## Architecture
 
 ```mermaid
