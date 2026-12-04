@@ -78,3 +78,11 @@ Run `python -m scripts.compare_models /path/to/archive.zip` for Logistic Regress
 
 ## Measure the running pipeline
 With the CDC, Spark and ClickHouse services running, execute `python -m scripts.benchmark_stream --count 1000 --rate 100 --output reports/stream-run.json`. To increase the offered rate, repeat with 500 and 1,000 requests per second and record achieved throughput separately. The tool checks each payment ID and amount in ClickHouse and measures HTTP response latency, ClickHouse query time and observed payment visibility. Visibility has a polling interval of 250 ms. Stop each load run before changing thresholds. Use `docker stats --no-stream` and the Spark progress metrics to record resource usage and lag.
+
+## Project guides
+- [Windows 11 and WSL2 deployment](docs/windows.md)
+- [Data dictionary](docs/data-dictionary.md)
+- [Requirements traceability](docs/traceability.md)
+- [Interview walkthrough and practice](docs/interview.md)
+- [100 project interview questions](docs/interview-questions.md)
+- [GitHub Actions and dashboard screenshot artifacts](https://github.com/Rishabh00b/sentinel-data-platform/actions)

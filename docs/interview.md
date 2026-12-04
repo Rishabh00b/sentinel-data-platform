@@ -8,3 +8,20 @@ The historical dataset contains extreme imbalance and simulated behavior. Explai
 Verified portfolio bullets:
 - Built and tested a Python payment ingestion API with idempotent submissions, versioned risk evidence and PostgreSQL integration in GitHub Actions.
 - Profiled 6.36 million labeled synthetic transactions and evaluated a logistic regression baseline on a chronological holdout of 300,813 transactions.
+
+## Explanation by length
+
+**30 seconds.** Sentinel processes synthetic INR payments through FastAPI, PostgreSQL CDC, Kafka and Spark. Iceberg preserves raw and canonical records while ClickHouse serves analytics. The recovery test interrupts the serving write and verifies that restarting and replay preserve exact totals.
+
+**Two minutes.** Explain why payment UUIDs differ from Kafka offsets. Trace a payment through Bronze, Silver, Gold and ClickHouse. Show the forced failure and checkpoint replay. Finish with the historical feature ablation and how it limits the model claim.
+
+**Five minutes.** Add logical replication, partition ordering, Spark checkpoints, event time and watermarking, catalog versus storage, and ClickHouse replacement. Demonstrate an investigation and explain how the benchmark observes visibility and what limits throughput.
+
+## Practical exercises
+
+- Submit the same UUID and amount twice, then change the amount. Predict the HTTP response and verify the payment count and assessment timestamp.
+- Stop ClickHouse during processing in a disposable environment. Inspect Spark logs, restore ClickHouse and restart from the same checkpoint.
+- Use delayed events to compare exact financial buckets with watermarked transport windows.
+- Retrain without balance equality and explain the differences in average precision, recall and false positives.
+
+[100 project questions and answers](interview-questions.md)

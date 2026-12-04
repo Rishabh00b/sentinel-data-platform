@@ -1,96 +1,129 @@
-"""Start with streamlit run sentinel/dashboard.py."""
-import os
+"""Serve the Sentinel analyst workspace with Streamlit."""
 import json
+import os
 from pathlib import Path
+from uuid import UUID
+
 import httpx
 import pandas as pd
 import streamlit as st
 
-st.set_page_config(page_title="Sentinel | Payment overview", layout="wide")
+st.set_page_config(page_title="Sentinel | Payment intelligence", layout="wide")
+st.sidebar.title("Sentinel")
 page = st.sidebar.radio("View", ["Payment overview","Account activity","Investigate payment",
                                  "Business analytics","Engineering health","Historical model"])
+refresh = st.sidebar.toggle("Auto refresh every 5 seconds", value=False)
 st.title(page)
-st.button("Refresh")
-if page == "Historical model":
-    reports = Path(__file__).resolve().parents[1] / "reports"
-    report = json.loads((reports / "history.json").read_text())
-    ablation = json.loads((reports / "ablation.json").read_text())
-    st.caption(f"Historical holdout · {report['split_sizes'][2]:,} labeled transactions")
-    st.metric("Fraud detected", f"{report['tp']:,}", help=f"{report['fn']} missed")
-    st.dataframe(pd.DataFrame({"Metric":["Precision","Recall","F1","Average precision"],
-        "Value":[report[k] for k in ["precision","recall","f1","average_precision"]]}))
-    st.metric("Average precision without balance equality", f"{ablation['average_precision']:.4f}")
-    st.stop()
-route = "/analytics/overview"
-params = {}
-if page == "Account activity":
-    account = st.text_input("Synthetic account ID", placeholder="A42")
-    if not account:
-        st.stop()
-    route, params = "/transactions", {"account":account,"limit":100}
-elif page == "Investigate payment":
-    from uuid import UUID
-    raw_id = st.text_input("Payment UUID")
-    if not raw_id:
-        st.stop()
-    try:
-        route = "/transactions/"+str(UUID(raw_id))
-    except ValueError:
-        st.error("Enter a valid payment UUID.")
-        st.stop()
-elif page == "Engineering health":
-    route = "/health"
-try:
-    with httpx.Client(headers={"X-API-Key":os.getenv("SENTINEL_READ_KEY","")}, base_url="http://127.0.0.1:8000", trust_env=False, timeout=5) as client:
+
+def request(route, params=None, json_response=True):
+    with httpx.Client(headers={"X-API-Key":os.getenv("SENTINEL_READ_KEY","")},
+                      base_url=os.getenv("SENTINEL_DASHBOARD_API","http://127.0.0.1:8000"),
+                      trust_env=False,timeout=5) as client:
         response = client.get(route,params=params)
         response.raise_for_status()
-        rows = response.json()
-except httpx.HTTPStatusError as error:
-    st.error(f"API returned HTTP {error.response.status_code}.")
-    st.stop()
-except httpx.HTTPError:
-    st.error("The local payment API is unavailable. Start the API and refresh.")
-    st.stop()
-if page == "Engineering health":
-    st.metric("Operational database",rows["status"])
-    st.stop()
-if page == "Investigate payment":
-    st.metric("Rule score",rows["assessment"]["score"])
-    st.json(rows)
-    with httpx.Client(base_url="http://127.0.0.1:8000", trust_env=False, timeout=5,
-                      headers={"X-API-Key":os.getenv("SENTINEL_READ_KEY","")}) as client:
-        try:
-            reviews = client.get(route+"/reviews")
-            reviews.raise_for_status()
-            st.subheader("Review history")
-            if reviews.json():
-                st.dataframe(reviews.json())
-            else:
-                st.caption("No reviews recorded.")
-        except httpx.HTTPError:
-            st.error("Review history is unavailable.")
-    st.stop()
-if page == "Account activity":
-    if rows:
-        st.dataframe(pd.json_normalize(rows))
-    else:
-        st.info("No payments for this account.")
-    st.stop()
-if not rows:
-    st.info("No payments have arrived. Start the simulator to populate this view.")
-    st.stop()
-frame = pd.DataFrame(rows).set_index("method")
-frame["INR"] = frame.pop("paise") / 100
-if page == "Business analytics":
-    frame["average_INR"] = frame["INR"] / frame["payments"]
-    frame["alert_rate"] = frame["alerts"] / frame["payments"]
+        return response.json() if json_response else response.text
+
+def model_results():
+    base = Path(__file__).resolve().parents[1] / "reports"
+    history = json.loads((base/"history.json").read_text())
+    comparison = json.loads((base/"model_comparison.json").read_text())
+    st.caption(f"Synthetic historical holdout · {history['split_sizes'][2]:,} labeled transactions")
+    st.metric("Fraud detected", f"{history['tp']:,}", help=f"{history['fn']} missed in the logistic baseline")
+    rows = [{"Features":label,"Model":model,"Average precision":values["average_precision"],
+             "Precision":values["precision"],"Recall":values["recall"],"F1":values["f1"],
+             "False positives":values["false_positives"]}
+            for label,models in comparison["models"].items() for model,values in models.items()]
+    table = pd.DataFrame(rows)
+    st.bar_chart(table, x="Model", y="Average precision",color="Features")
+    st.dataframe(table,hide_index=True)
+
+def engineering():
+    health = request("/health")
+    text = request("/metrics",json_response=False)
+    measurements = [line.split() for line in text.splitlines() if line.startswith("sentinel_")]
+    st.metric("Operational database",health["status"])
+    selected = dict(measurements)
+    series = {
+        "sentinel_stored_payments": "Committed payments",
+        "sentinel_kafka_offsets_behind_at_batch_end": "Offsets behind",
+        "sentinel_spark_batch_duration_seconds": "Batch duration · s",
+        "sentinel_spark_processed_rows_per_second": "Spark rows per second",
+    }
+    for col,(key,title) in zip(st.columns(len(series)),series.items()):
+        value = selected.get(key)
+        col.metric(title,f"{float(value):,.2f}" if value is not None else "Unavailable")
+
+def overview():
+    rows = request("/analytics/overview")
+    if not rows:
+        st.info("No processed payments yet.")
+        return
+    selected = st.multiselect("Payment methods", [row["method"] for row in rows],
+                              default=[row["method"] for row in rows])
+    frame = pd.DataFrame([row for row in rows if row["method"] in selected])
+    if frame.empty:
+        st.info("Choose a payment method to view totals.")
+        return
+    frame = frame.set_index("method")
+    frame["INR"] = frame.pop("paise") / 100
+    count, volume, alerts = st.columns(3)
+    count.metric("Payments",f"{frame.payments.sum():,}",border=True)
+    volume.metric("Payment volume",f"₹{frame.INR.sum():,.2f}",border=True)
+    alerts.metric("Rule alerts",f"{frame.alerts.sum():,}",border=True)
+    st.subheader("Payment volume by method")
+    st.bar_chart(frame["INR"],color="#50dfbf")
     st.dataframe(frame)
-    st.bar_chart(frame["average_INR"])
-    st.stop()
-count, volume, alerts = st.columns(3)
-count.metric("Payments", f"{frame.payments.sum():,}")
-volume.metric("Payment volume", f"₹{frame.INR.sum():,.2f}")
-alerts.metric("Rule alerts", f"{frame.alerts.sum():,}")
-st.subheader("Payment volume by method")
-st.bar_chart(frame["INR"])
-st.dataframe(frame, use_container_width=True)
+
+def account_activity():
+    account = st.text_input("Synthetic account ID",placeholder="A42")
+    if account:
+        rows = request("/transactions",{"account":account,"limit":100})
+        if rows:
+            frame = pd.json_normalize(rows)
+            frame["transaction.occurred_at"] = pd.to_datetime(frame["transaction.occurred_at"],utc=True)
+            st.dataframe(frame.sort_values("transaction.occurred_at",ascending=False),hide_index=True)
+        else:
+            st.info("No payments for this account.")
+
+def investigate():
+    value = st.text_input("Payment UUID")
+    if not value:
+        return
+    try:
+        route = "/transactions/"+str(UUID(value))
+    except ValueError:
+        st.error("Enter a valid payment UUID.")
+        return
+    rows = request(route)
+    st.metric("Rule score",rows["assessment"]["score"],border=True)
+    st.json(rows)
+    st.subheader("Review history")
+    reviews = request(route+"/reviews")
+    if reviews:
+        st.dataframe(reviews,hide_index=True)
+    else:
+        st.caption("No reviews recorded.")
+
+def entity_analytics():
+    group = st.radio("Analyze",["merchant","customer"],horizontal=True)
+    rows = request("/analytics/entities",{"group":group,"limit":20})
+    if rows:
+        frame = pd.DataFrame(rows).set_index("entity")
+        st.bar_chart(frame["payments"],color="#50dfbf",horizontal=True)
+        st.dataframe(frame)
+    else:
+        st.info("No entity activity. Generate payments with --with-entities to populate this table.")
+
+@st.fragment(run_every="5s" if refresh and page != "Historical model" else None)
+def render():
+    pages = {"Payment overview":overview,"Account activity":account_activity,
+             "Investigate payment":investigate,"Business analytics":entity_analytics,
+             "Engineering health":engineering,"Historical model":model_results}
+    try:
+        pages[page]()
+    except httpx.HTTPStatusError as error:
+        st.error(f"API returned HTTP {error.response.status_code}.")
+    except httpx.HTTPError:
+        st.error("The payment API is unavailable. Start the API and refresh the page.")
+
+render()

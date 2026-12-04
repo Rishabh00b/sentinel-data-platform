@@ -20,6 +20,18 @@ jobs:
       - run: docker compose exec -T db psql -U sentinel -Atc 'select count(*) from transactions' | grep -x 4
       - run: pip install -r requirements-dashboard.txt
       - run: python tests/dashboard_runtime.py
+      - run: pip install playwright==1.55.0
+      - name: Capture verified dashboard screenshots
+        run: |
+          streamlit run sentinel/dashboard.py --server.headless=true > /tmp/dashboard.log 2>&1 &
+          ui=$!
+          trap 'kill "$ui" 2>/dev/null || true' EXIT
+          curl --retry 20 --retry-all-errors --retry-delay 1 -fsS http://localhost:8501/_stcore/health
+          python tests/dashboard_screenshot.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sentinel-dashboard-screenshots
+          path: dashboard-screenshots/
       - if: always()
         run: docker compose logs && docker compose down -v
   capture:
