@@ -1,0 +1,75 @@
+name: Publication evidence check
+on:
+  push:
+    branches: [validation/publication-audit]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check history and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python scripts/release_scan.py
+          test "$(git rev-parse v1.0.0^{commit})" = 698bcbe62b3733108c6eb1ec4689e965de1f897a
+          gh release view v1.0.0 --json isDraft,isPrerelease,tagName | jq -e '.tagName=="v1.0.0" and (.isDraft|not) and (.isPrerelease|not)'
+      - name: Inspect retained Actions logs without printing matched values
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import concurrent.futures, hashlib, io, json, os, re, subprocess, sys, zipfile
+          sys.path.insert(0, "scripts")
+          from release_scan import PATTERNS
+          repo = os.environ["GITHUB_REPOSITORY"]
+          runs = json.loads(subprocess.check_output(["gh","api","--paginate","--slurp",f"repos/{repo}/actions/runs?per_page=100"]))
+          patterns = dict(PATTERNS)
+          patterns["provider API key"] = rb"\b(?:sk-(?:proj-)?[A-Za-z0-9_-]{32,}|AIza[\w-]{35}|sk_live_[A-Za-z0-9]{20,})\b"
+          patterns["local database URL"] = rb"postgres(?:ql)?://[^:/\s]+:([^@/\s]{8,})@"
+          credential = re.compile(rb"(?i)\b(?:SENTINEL_PASSWORD|CLICKHOUSE_PASSWORD|GRAFANA_PASSWORD|LAKE_CATALOG_PASSWORD|AWS_SECRET_ACCESS_KEY|SENTINEL_(?:READ|WRITE)_KEY)\s*[:=]\s*[\"']?([a-zA-Z0-9_+/-]{8,})")
+          known = set()
+          workflows = subprocess.check_output(["git","rev-list","--objects","--all"]).splitlines()
+          for row in workflows:
+              obj,_,path = row.partition(b" ")
+              if path.startswith(b".github/workflows/") and path.endswith((b".yaml",b".yml")):
+                  body=subprocess.check_output(["git","cat-file","blob",obj])
+                  for value in credential.findall(body):
+                      if value.startswith((b"ephemeral",b"ci_",b"test",b"ci-")):
+                          known.add(value)
+          findings=[]
+          def scan(run):
+              rid=run["id"]
+              reply=subprocess.run(["gh","api",f"repos/{repo}/actions/runs/{rid}/logs"],capture_output=True)
+              if reply.returncode:
+                  if run["status"]!="completed" or run["conclusion"] in ("skipped","cancelled") and b"404" in reply.stderr: return (rid,0,"no finished logs")
+                  return (rid,0,"unreadable")
+              n=0
+              with zipfile.ZipFile(io.BytesIO(reply.stdout)) as z:
+                  for path in z.namelist():
+                      if not path.endswith(".txt"): continue
+                      data=z.read(path)
+                      n+=1
+                      for name,pattern in patterns.items():
+                          for m in re.finditer(pattern,data):
+                              if b"***" in m.group() or b"${" in m.group(): continue
+                              findings.append((rid,path,name,hashlib.sha256(m.group()).hexdigest()[:12]))
+                      for v in credential.findall(data):
+                          if v not in known:
+                              findings.append((rid,path,"credential assignment",hashlib.sha256(v).hexdigest()[:12]))
+              return (rid,n,"checked")
+          ids=[r for page in runs for r in page["workflow_runs"] if str(r["id"])!=os.environ["GITHUB_RUN_ID"]]
+          with concurrent.futures.ThreadPoolExecutor(max_workers=5) as ex: results=list(ex.map(scan,ids))
+          print("Runs enumerated:",len(ids),"log files:",sum(n for _,n,_ in results))
+          print("Exceptions:",[r for r in results if r[2]!="checked"])
+          unique=sorted(set(findings))
+          print("Finding count:",len(unique))
+          for row in unique[:50]: print(*row)
+          assert not unique and not any(s=="unreadable" for _,_,s in results)
+          PY
